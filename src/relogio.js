@@ -75,7 +75,8 @@ let indo = null, depois = 0;
 function sincroniza() {
   if (!ligado() || !E.cfg) return Promise.resolve();
   return indo ??= (async () => {
-    try { if (await lerRelogio()) { salva(); calcula(); pinta(); } const n = await mandaTreinos(); Object.assign(R, {em: Date.now(), erro: '', mandou: n}); }
+    const antes = viagem().pos, ja = naViagem();
+    try { if (await lerRelogio()) { calcula(); salva(); pinta(); const n = naViagem().filter(d => E.feitos[d].rel && !ja.includes(d)).pop(); if (n && vista === 'hoje' && !$('dialog[open]')) abreChegada(n, antes); } const n = await mandaTreinos(); Object.assign(R, {em: Date.now(), erro: '', mandou: n}); }
     catch (e) { R.erro = e.code || 'erro'; }
     guardaR(); indo = null; pintaRelogio();
   })();

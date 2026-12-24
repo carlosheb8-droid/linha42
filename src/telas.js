@@ -85,7 +85,7 @@ function lerTempo(p = 'q') { const v = i => { const e = $(`#${p}-${i}`); return 
 function montaPlano() {
   const q = Q, d = q.op === 'm' ? '2027-09-19' : q.op === 'h' ? '2027-08-22' : q.data, p = !q.solta || q.op !== 'o' ? existe(d) : null, km = q.op === 'm' ? 42.195 : q.op === 'h' ? 21.0975 : q.km, alvo = {id: idNovo(d, km), nome: p ? nomeDaProva(p, km) : q.nome.trim() || nomeSolto(km, d), data: d, km, alvo: true}, velho = E.cfg;
   const c = {inicio: comecaEm(), dias: [...q.dias].sort(), longo: q.longo, vol: q.vol, maior: q.vol ? Math.min(q.maior, Math.max(q.vol, 3)) : 0, marca: q.mk ? {km: q.mk, seg: q.seg, ...(velho?.marca?.km === q.mk && velho.marca.seg === q.seg ? {em: velho.marca.em} : {})} : null, provas: [...(velho?.provas || []).filter(x => !x.alvo && x.data > hoje && x.data < d), alvo], fora: (velho?.fora || []).filter(f => f.ate >= hoje), trocas: [], extra: {}, ajuste: velho?.ajuste || 0};
-  Object.assign(E, {cfg: c, feitos: {}, passado: {}, frente: {}, ultima: null});
+  Object.assign(E, {cfg: c, feitos: {}, passado: {}, frente: {}, ultima: null, linha: null});
   dia = c.inicio; semSel = -1; calcula(); salva(); novinho = true; vai('caminho'); marcaEnvio();
 }
 let novinho = false;
@@ -94,8 +94,8 @@ let novinho = false;
 function faixaSemana(seg) {
   return `<div class="semana" role="group" aria-label="Semana de ${porExtenso(seg)}">${DIAC.map((n, i) => { const d = mais(seg, i), x = pl.dias[d], corre = x && !x.foi && !x.perdeu, c = [furou(d) && x ? 'nao' : corre || faz(d) ? '' : 'folga', x?.tipo === 'prova' && 'prova', faz(d) && 'fez'].filter(Boolean).join(' '), km = faz(d) ? num(E.feitos[d].km) : furou(d) ? '' : corre ? (x.min ? x.min + '′' : num(x.km)) : ''; return `<button class="${c}" data-dia="${d}" ${d === dia ? 'aria-current="date"' : ''} aria-label="${DIAS[i]}, ${porExtenso(d)}: ${faz(d) ? 'feito' : furou(d) ? 'não deu' : corre ? esc(titulo(x)) : 'folga'}"><b>${d === hoje ? 'hoje' : n}</b><i>${faz(d) ? OK : ''}</i><span>${km}</span></button>`; }).join('')}</div>`;
 }
-/* o último treino importante que ficou sem resposta. corrida leve não muda o plano, então não pergunta */
-function semResposta() { for (let i = 1; i <= 3; i++) { const d = mais(hoje, -i), x = pl.dias[d]; if (d < E.cfg.inicio) return null; if (ehForte(x) && !x.foi && !x.perdeu && !E.feitos[d]) return x; } return null; }
+/* o último treino que ficou sem resposta: cada um deles anda na linha */
+function semResposta() { for (let i = 1; i <= 3; i++) { const d = mais(hoje, -i), x = pl.dias[d]; if (d < E.cfg.inicio) return null; if (x && !x.foi && !x.perdeu && !E.feitos[d]) return x; } return null; }
 /* o relógio não mostrou corrida num dia que tinha treino: o plano já se ajustou, e a pessoa pode dizer que correu */
 function sumiu() { for (let i = 1; i <= 3; i++) { const d = mais(hoje, -i), f = E.feitos[d]; if (f?.nao && f.rel && !f.visto && pl.dias[d]) return pl.dias[d]; } return null; }
 const pedeTempo = x => (x.tipo === 'teste' || x.tipo === 'prova' && x.km >= 4.5) && faz(x.data) && E.cfg.marca?.em !== x.data && !E.feitos[x.data].sem;
@@ -103,12 +103,12 @@ const caixaTempo = x => `<div class="pergunta"><p>${x.tipo === 'teste' ? 'Quanto
 function vHoje() {
   if (hoje > ultimaProva().data && dia > ultimaProva().data) return vChegou();
   const x = pl.dias[dia], f = E.feitos[dia], w = pl.semanas[dentro(dia)], fora = (E.cfg.fora || []).find(q => dia >= q.de && dia <= q.ate && !q.corre), q = dia === hoje ? semResposta() : null;
-  const data = maiuscula(`${DIAS[dsem(dia)]}, ${porExtenso(dia)}`), prox = Object.keys(pl.dias).filter(d => d > dia).sort()[0], topo = `<header class="campo hoje ${x && !x.foi && !x.perdeu && !furou(dia) && x.passos.length + (x.passos[0].x || 0) > 1 ? 'com' : ''}">${faixaSemana(semanaDe(dia))}<p class="quando"><span>${data}</span>${dia !== hoje ? '<button class="texto" data-a="agora">Voltar pra hoje</button>' : ''}</p>`;
+  const data = maiuscula(`${DIAS[dsem(dia)]}, ${porExtenso(dia)}`), prox = Object.keys(pl.dias).filter(d => d > dia).sort()[0], topo = `<header class="campo hoje">${faixaSemana(semanaDe(dia))}<p class="quando"><span>${data}</span>${dia !== hoje ? '<button class="texto" data-a="agora">Voltar pra hoje</button>' : ''}</p>`;
   let cima, baixo = '';
   if (x && !x.foi && !x.perdeu && !furou(dia)) {
     const r = resumo(x), passos = passosDe(x);
-    cima = `<h1>${esc(titulo(x))}</h1><p class="sub">${esc(maiuscula(r.sub))}</p>${r.t ? `<p class="tempo">${esc(maiuscula(r.t))}</p>` : ''}${passos.length > 1 ? perfil(x) : ''}`;
-    if (passos.length > 1) baixo += `<ol class="passos">${passos.map(([a, b, c]) => `<li class="${c ? 'f' : ''}"><b>${esc(a)}</b>${b ? `<span>${esc(b)}</span>` : ''}</li>`).join('')}</ol>`;
+    cima = `<h1>${esc(titulo(x))}</h1><p class="sub">${esc(maiuscula(r.sub))}</p>${r.t ? `<p class="tempo">${esc(maiuscula(r.t))}</p>` : ''}`;
+    if (passos.length > 1) baixo += `${perfil(x)}<ol class="passos">${passos.map(([a, b, c]) => `<li class="${c ? 'f' : ''}"><b>${esc(a)}</b>${b ? `<span>${esc(b)}</span>` : ''}</li>`).join('')}</ol>`;
     baixo += `<p>${esc(x.porque !== PORQUE.prova ? x.porque : dia !== hoje ? 'Tudo que vem antes é pra chegar aqui inteiro.' : faz(dia) ? 'Você fez.' : 'É hoje. Sai mais devagar do que dá vontade: o começo tem que parecer fácil demais.')}</p>`;
     if (x.veio) baixo += `<p class="mudo">Veio de ${DIAS[dsem(x.veio)]}.</p>`;
   } else {
@@ -129,7 +129,7 @@ function vHoje() {
   const relog = dia === hoje ? (ligado() ? '' : `<li><button data-v="relogio"><span><b>Mandar os treinos pro relógio</b><small>Passo a passo, uma vez só</small></span>${SETA}</button></li>`) : '', casa = dia === hoje && podeInstalar() ? `<li><button data-a="instala"><span><b>Pôr na tela de início</b><small>${ios ? 'Abre como app, e o plano não se perde' : 'Abre como app, até sem internet'}</small></span>${SETA}</button></li>` : '';
   const s = dia === hoje && sumiu();
   const perg = x && pedeTempo(x) ? caixaTempo(x) : s ? `<div class="pergunta"><p>${maiuscula(quando(s.data))} não apareceu corrida no relógio.${s.foi ? ` ${esc(titulo(s))} passou pra ${quando(s.foi)}.` : ' O plano segue.'}</p><div class="dupla"><button class="cheio" data-a="visto" data-d="${s.data}">Certo</button><button class="vazio" data-a="corri" data-d="${s.data}">Eu corri</button></div></div>` : q ? `<div class="pergunta"><p>${maiuscula(quando(q.data))} tinha ${esc(titulo(q).replace(/^L/, 'l'))}. Você correu?</p><div class="dupla" style="grid-template-columns:1fr 1fr"><button class="cheio" data-a="corri" data-d="${q.data}">Sim</button><button class="vazio" data-a="nao" data-d="${q.data}">Não</button></div></div>` : '';
-  return topo + cima + `</header><section class="papel">${perg}${baixo}${faz1}${relog || casa ? `<ul class="linhas">${casa}${relog}</ul>` : ''}</section>`;
+  return topo + cima + cena() + `</header><section class="papel">${perg}${baixo}${faz1}${relog || casa ? `<ul class="linhas">${casa}${relog}</ul>` : ''}</section>`;
 }
 function vChegou() {
   const p = pl.alvo, km = Object.values(E.feitos).reduce((a, f) => a + (f.km || 0), 0);

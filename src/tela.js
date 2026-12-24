@@ -5,16 +5,17 @@ const ios = /iPhone|iPad|iPod/.test(navigator.userAgent) || navigator.platform =
 const instalado = navigator.standalone === true || matchMedia('(display-mode: standalone)').matches;
 const parado = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const CASA = 'linha42';
-const E = {cfg: null, feitos: {}, passado: {}, frente: {}, ultima: null};
+const E = {cfg: null, feitos: {}, passado: {}, frente: {}, ultima: null, linha: null};
 let hoje = iso(new Date()), pl = null, dia = hoje, semSel = -1, vista = '';
 
 /* ---------- guardar ---------- */
 /* no iPhone, o navegador e o ícone da tela de início não dividem memória. por isso o plano também anda no endereço */
 const paraLink = o => btoa(String.fromCharCode(...new TextEncoder().encode(JSON.stringify(o)))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
 const doLink = t => { try { return JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(t.replace(/-/g, '+').replace(/_/g, '/')), c => c.charCodeAt(0)))); } catch { return null; } };
+const noLink = () => ({c: E.cfg, f: E.feitos, ...(E.linha && {l: E.linha})});
 function salva() {
   grava(CASA, E);
-  if (E.cfg) history.replaceState(null, '', '#c=' + paraLink({c: E.cfg, f: E.feitos}));
+  if (E.cfg) history.replaceState(null, '', '#c=' + paraLink(noLink()));
 }
 const ehData = s => /^20\d\d-\d\d-\d\d$/.test(s) && iso(dt(s)) === s, nr = (x, a, b, p) => Number.isFinite(+x) && x !== null ? lim(+x, a, b) : p;
 /* o que vem do endereço pode ter sido mexido: só entra o que tem a cara certa */
@@ -30,8 +31,9 @@ function limpaCfg(c) {
   for (const d in c.extra || {}) if (ehData(d)) o.extra[d] = nr(c.extra[d], 1, 30, 5);
   return o;
 }
-function limpaFeitos(f) { const o = {}; for (const d in f || {}) if (ehData(d) && f[d]) o[d] = f[d].nao ? {nao: true} : {km: nr(f[d].km, 0, 120, 0), ...(+f[d].seg && {seg: +f[d].seg}), ...(f[d].rel && {rel: true})}; return o; }
-const calcula = () => { pl = roda(E, hoje); };
+function limpaFeitos(f) { const o = {}; for (const d in f || {}) if (ehData(d) && f[d]) o[d] = f[d].nao ? {nao: true} : {km: nr(f[d].km, 0, 120, 0), ...(+f[d].seg && {seg: +f[d].seg}), ...(f[d].rel && {rel: true}), ...(+f[d].m >= 0 && {m: nr(f[d].m, 0, 400, 0)})}; return o; }
+const limpaLinha = l => l && typeof l.q === 'string' && l.q.length < 40 && Math.abs(+l.fim) < 3000 && Math.abs(+l.de) < 3000 && +l.de < +l.fim ? {q: l.q, fim: +l.fim, de: +l.de} : null;
+const calcula = () => { pl = roda(E, hoje); assenta(); };
 
 /* ---------- como cada treino se lê ---------- */
 const SINTO = {leve: 'dá pra conversar', limiar: 'firme, só frases curtas', tiro: 'forte, duas ou três palavras', p5: 'forte', p10: 'forte e controlado', p21: 'firme', p42: 'um pouco mais firme que o leve'};
@@ -71,7 +73,7 @@ function perfil(x) {
   const junta = p => { if (p.x) { for (let i = 0; i < p.x; i++) p.de.forEach(junta); return; } const s = p.min ? p.min * 60 : p.seg || p.km * ({limiar: 300, tiro: 280, p5: 285, p10: 300, p21: 310, p42: 325}[p.z] || 390); l.push([s, p.nome === 'Corre leve' ? .5 : p.nome === 'Caminha' ? .16 : N[p.z] || .4, p.fase === 'forte' && p.nome !== 'Corre leve' || p.nome === 'Corre leve']); };
   x.passos.forEach(junta);
   const T = l.reduce((a, p) => a + p[0], 0), W = 350, g = l.length > 24 ? 1.2 : 2.4; let a = 0;
-  return `<div class="perfil" aria-hidden="true"><svg viewBox="0 0 ${W} 76" preserveAspectRatio="none">${l.map(([s, h, f]) => { const w = s / T * W, r = `<rect x="${a.toFixed(1)}" y="${(76 - h * 74).toFixed(1)}" width="${Math.max(1, w - g).toFixed(1)}" height="${(h * 74 + 2).toFixed(1)}" fill="${f ? '#000' : '#fff'}"/>`; a += w; return r; }).join('')}</svg></div>`;
+  return `<div class="perfil" aria-hidden="true"><svg viewBox="0 0 ${W} 76" preserveAspectRatio="none">${l.map(([s, h, f]) => { const w = s / T * W, r = `<rect x="${a.toFixed(1)}" y="${(76 - h * 74).toFixed(1)}" width="${Math.max(1, w - g).toFixed(1)}" height="${(h * 74 + 2).toFixed(1)}" fill="${f ? '#000' : CEU}"/>`; a += w; return r; }).join('')}</svg></div>`;
 }
 
 /* ---------- a linha: uma barra por semana, uma estação por prova ---------- */

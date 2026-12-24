@@ -1,10 +1,10 @@
 /* inicio.js: liga tudo */
-const VISTAS = {abre: vAbre, dono: vDono, quiz: vQuiz, hoje: vHoje, caminho: vCaminho, relogio: vRelogio, feito: vFeito}, SUB = /^(relogio|feito|quiz)$/;
+const VISTAS = {abre: vAbre, dono: vDono, quiz: vQuiz, hoje: vHoje, viagem: vViagem, caminho: vCaminho, relogio: vRelogio, feito: vFeito}, SUB = /^(relogio|feito|quiz)$/;
 let convite = null, cresceu = false;
 const podeInstalar = () => !instalado && (ios || !!convite);
 function pinta() {
   $('#tela').innerHTML = VISTAS[vista]();
-  $('#barra').hidden = !/^(hoje|caminho)$/.test(vista) || !!$('.abre');
+  $('#barra').hidden = !/^(hoje|viagem|caminho)$/.test(vista) || !!$('.abre');
   for (const b of $$('#barra [data-v]')) b.dataset.v === vista ? b.setAttribute('aria-current', 'page') : b.removeAttribute('aria-current');
   if (vista === 'abre') demo();
   if (vista === 'caminho') {
@@ -18,12 +18,12 @@ function vai(v) {
   $('#aviso').textContent = '';
   if (v === 'quiz' && !Q) Q = novoQ();
   if (v !== 'quiz') Q = null;
-  if (v === 'hoje') { dia = hoje; novinho = false; } if (v === 'caminho' && vista !== 'caminho') semSel = -1;
+  if (v === 'hoje') { dia = hoje; novinho = false; } if (v !== 'viagem') todas = false; if (v === 'caminho' && vista !== 'caminho') semSel = -1;
   if (SUB.test(v) && !SUB.test(vista)) history.pushState(null, '', location.href);
   vista = v; vaiNoLink(); pinta(); scrollTo(0, 0);
 }
 /* quem põe na tela de início no meio do passo a passo volta no mesmo lugar */
-function vaiNoLink() { if (!E.cfg) return; if (vista === 'relogio' && ios && !instalado) history.replaceState(null, '', '#c=' + paraLink({c: E.cfg, f: E.feitos}) + '&ir=' + (R.marca || 'relogio')); else if (/&ir=/.test(location.hash)) salva(); }
+function vaiNoLink() { if (!E.cfg) return; if (vista === 'relogio' && ios && !instalado) history.replaceState(null, '', '#c=' + paraLink(noLink()) + '&ir=' + (R.marca || 'relogio')); else if (/&ir=/.test(location.hash)) salva(); }
 addEventListener('popstate', () => { if (!SUB.test(vista)) return; if (E.cfg) salva(); vai(E.cfg ? 'caminho' : 'abre'); });
 /* tela aberta por muito tempo, ou de um dia pro outro */
 function acorda() {
@@ -46,11 +46,15 @@ const ACOES = {
   meia: () => { const p = PROVAS.find(p => p.nome === '21K de Buenos Aires' && p.data > mais(hoje, 20)); folhaMudar(p && /Buenos Aires/.test(pl.alvo.nome) ? 'Quero a meia de Buenos Aires em vez da maratona' : `Quero uma meia em ${MES[dt(pl.alvo.data).getMonth()]} em vez da maratona`, true); },
   agora: () => vai('hoje'),
   primeiro: () => { novinho = false; dia = Object.keys(pl.dias).filter(d => d >= hoje).sort()[0] || hoje; vista = 'hoje'; pinta(); scrollTo(0, 0); },
-  corri: b => { const d = b.dataset.d || dia, x = pl.dias[d]; anota(E, pl, d, {km: x?.km || 5}, hoje); muda(); if (d !== dia) avisa(`Anotado: ${num(E.feitos[d].km)} km ${quando(d)}.`, 'Mudar', () => { dia = d; pinta(); }); },
+  corri: b => { const d = b.dataset.d || dia; marcaCorrida(d, {km: Math.round((pl.dias[d]?.km || 5) * 10) / 10}); },
+  chkm: b => { const {d, antes} = C; acertaKm(d, +b.dataset.n); abreChegada(d, antes, true); },
+  chfecha: () => { fechaChegada(); scrollTo(0, 0); },
+  chdesfaz: () => { anota(E, pl, C.d, null, hoje); fechaChegada(); muda(); },
+  todas: () => { todas = true; const y = scrollY; pinta(); scrollTo(0, y); },
   nao: b => { const d = b.dataset.d || dia; anota(E, pl, d, {nao: true}, hoje); muda(); const x = pl.dias[d]; avisa(x?.foi ? `${titulo(x)} passou pra ${quando(x.foi)}.` : ehForte(x) ? 'Não cabe mais nesta semana. O plano segue.' : 'Tudo bem. Corrida leve que fura não volta.', 'Desfazer', () => { anota(E, pl, d, null, hoje); muda(); }); },
   visto: b => { E.feitos[b.dataset.d].visto = true; salva(); pinta(); },
   limpa: () => { anota(E, pl, dia, null, hoje); muda(); },
-  km: b => { const f = E.feitos[dia]; f.km = Math.max(.5, Math.round((f.km + +b.dataset.n) * 2) / 2); delete f.rel; calcula(); salva(); const y = scrollY; pinta(); scrollTo(0, y); marcaEnvio(); },
+  km: b => { const y = scrollY; acertaKm(dia, +b.dataset.n); scrollTo(0, y); },
   tempo: b => {
     const d = b.dataset.d, x = pl.dias[d], km = x.tipo === 'teste' ? 5 : x.km, seg = lerTempo('t'), v = seg ? vdot(km, seg) : 0;
     if (v < 15 || v > 86) return avisa('Confere esse tempo. Ele não bate com a distância.');
@@ -119,7 +123,8 @@ document.addEventListener('input', e => {
   }
 });
 $('#folha').addEventListener('close', () => { M = null; });
-addEventListener('resize', () => { if (vista === 'caminho') { const T = trilhoDe(pl); mostraLinha($('#linha'), T, optLinha()); } });
+$('#chegada').addEventListener('close', () => { C = null; });
+addEventListener('resize', () => { if (/^(hoje|viagem)$/.test(vista) && !/INPUT|TEXTAREA/.test(document.activeElement?.tagName)) pinta(); if (vista === 'caminho') { const T = trilhoDe(pl); mostraLinha($('#linha'), T, optLinha()); } });
 for (const e of ['focus', 'pageshow', 'online']) addEventListener(e, acorda);
 document.addEventListener('visibilitychange', acorda);
 setInterval(acorda, 6e4);
@@ -133,8 +138,8 @@ addEventListener('beforeinstallprompt', e => { e.preventDefault(); convite = e; 
   if (g?.cfg && limpaCfg(g.cfg)) { Object.assign(E, g); E.cfg.fora ??= []; E.cfg.trocas ??= []; E.cfg.extra ??= {}; }
   else if (c) {
     /* aberto no navegador, o plano do endereço pode ser de quem mandou o link: pergunta antes */
-    if (!instalado) { history.replaceState(null, '', location.pathname); pl = agora(c, limpaFeitos(l.f), hoje); veioNoLink = {cfg: c, feitos: limpaFeitos(l.f)}; return vai('dono'); }
-    E.cfg = c; E.feitos = limpaFeitos(l.f);
+    if (!instalado) { history.replaceState(null, '', location.pathname); pl = agora(c, limpaFeitos(l.f), hoje); veioNoLink = {cfg: c, feitos: limpaFeitos(l.f), linha: limpaLinha(l.l)}; return vai('dono'); }
+    E.cfg = c; E.feitos = limpaFeitos(l.f); E.linha = limpaLinha(l.l);
   }
   if (!E.cfg) return vai('abre');
   calcula(); salva();
