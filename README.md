@@ -23,6 +23,7 @@ node teste/entende.js     # 260 frases, do jeito que gente fala
 node teste/trem.js 40     # o trem nunca volta e sempre chega
 node teste/agenda.js      # o plano inteiro na agenda, e tudo que muda tem volta
 node teste/ia.js          # o treinador: ordem boa, ordem torta, limite, queda, resposta quebrada
+node teste/conteudo.js    # prova, força, diário e como fazer: as contas e as telas
 ```
 
 A letra é a Archivo, da Omnibus-Type, sob a SIL Open Font License (`fontes/OFL.txt`).

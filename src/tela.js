@@ -13,7 +13,8 @@ let hoje = iso(new Date()), pl = null, dia = hoje, semSel = -1, vista = '';
 /* no iPhone, o navegador e o ícone da tela de início não dividem memória. por isso o plano também anda no endereço */
 const paraLink = o => btoa(String.fromCharCode(...new TextEncoder().encode(JSON.stringify(o)))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
 const doLink = t => { try { return JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(t.replace(/-/g, '+').replace(/_/g, '/')), c => c.charCodeAt(0)))); } catch { return null; } };
-const noLink = () => ({c: E.cfg, f: E.feitos, ...(E.linha && {l: E.linha})});
+/* a nota da corrida é só da pessoa: não vai no link */
+const noLink = () => ({c: E.cfg, f: Object.fromEntries(Object.entries(E.feitos).map(([d, {nota, ...x}]) => [d, x])), ...(E.linha && {l: E.linha})});
 function salva() {
   grava(CASA, E);
   if (E.cfg) history.replaceState(null, '', '#c=' + paraLink(noLink()));
@@ -66,7 +67,7 @@ function resumoT(x) {
   if (x.tempo) return {sub: mira('leve'), t: [x.tipo === 'leve' && x.sub, `uns ${num(x.km)} km`].filter(Boolean).join(', ')};
   if (x.tipo === 'leve') return {sub: mira('leve'), t: [x.sub, t].filter(Boolean).join(', ')};
   if (x.tipo === 'longo') return {sub: x.sub ? x.sub.replace(/ no ritmo$/, `${pl.r ? ' a ' : ', '}${mira(x.passos[1].z)}`) : mira('leve'), t};
-  if (x.tipo === 'anda') return {sub: x.sub, t: `${x.min} min ao todo`};
+  if (x.tipo === 'anda') return {sub: x.sub, t: `${num(x.min)} min ao todo`};
   if (x.tipo === 'prova') { const z = x.passos[0].z, r = pl?.r, s = r && r[z] * x.km; return {sub: r && z !== 'leve' ? `${num(x.km)} km a ${pace(r[z])} por km` : `${num(x.km)} km`, t: r && z !== 'leve' ? `Dá perto de ${relogioDe(Math.round(s / 60) * 60)}` : z === 'leve' ? 'leve, como treino' : ''}; }
   if (x.livre) return {sub: 'montado pelo treinador', t: [`${num(x.km)} km ao todo`, t].filter(Boolean).join(', ')};
   if (x.tipo === 'teste') return {sub: 'no melhor que der', t: `${num(x.km)} km ao todo, com aquecimento`};

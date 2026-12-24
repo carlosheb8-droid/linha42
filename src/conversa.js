@@ -108,7 +108,7 @@ async function pelaIA(t, ordens, antes) {
 /* o que mudou de um plano pro outro nas próximas três semanas, dia por dia */
 const cara = x => !x || x.foi || x.perdeu ? '' : JSON.stringify([titulo(x), x.passos, x.onde || '', x.tempo || 0]);
 const diasQueMudam = (a, b) => Array.from({length: 22}, (_, i) => mais(hoje, i)).filter(d => cara(a.dias[d]) !== cara(b.dias[d]));
-const cartaoDia = (d, P = pl, f = E.feitos) => { const x = P.dias[d], corre = x && !x.foi && !x.perdeu && !f[d]?.nao, r = corre && resumo(x); return `<button class="cartao" data-a="verdia" data-d="${d}"><small>${maiuscula(quando(d))}${entre(hoje, d) > 6 ? `, ${curto(d)}` : ''}</small><b>${esc(corre ? titulo(x) : 'Folga')}</b>${r ? `<span>${esc(maiuscula([r.sub, r.t].filter(Boolean).join('. ').replace(/\. ([a-zà-ú])/g, (_, a) => '. ' + a.toUpperCase())))}</span>` : ''}${corre && x.passos.length > 1 ? perfil(x) : ''}</button>`; };
+const cartaoDia = (d, P = pl, f = E.feitos) => { const x = P.dias[d], corre = x && !x.foi && !x.perdeu && !f[d]?.nao, r = corre && comAlvo(x, resumo(x)); return `<button class="cartao" data-a="verdia" data-d="${d}"><small>${maiuscula(quando(d))}${entre(hoje, d) > 6 ? `, ${curto(d)}` : ''}</small><b>${esc(corre ? titulo(x) : 'Folga')}</b>${r ? `<span>${esc(maiuscula([r.sub, r.t].filter(Boolean).join('. ').replace(/\. ([a-zà-ú])/g, (_, a) => '. ' + a.toUpperCase())))}</span>` : ''}${corre && x.passos.length > 1 ? perfil(x) : ''}</button>`; };
 /* o que mudou no treino do dia, em uma frase */
 function dizAjuste(a, b) {
   if (!b || b.foi || b.perdeu) return 'Pronto.'; if (!a || a.foi || a.perdeu) return `${maiuscula(quando(b.data))} era folga e ganhou uma corrida.`;

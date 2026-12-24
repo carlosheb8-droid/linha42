@@ -103,7 +103,7 @@ async function lerCorridas(de, ate = hoje) {
 async function lerRelogio() {
   const de = [E.cfg.inicio, mais(hoje, -35)].sort()[1], por = await lerCorridas(de < hoje ? de : hoje);
   let novo = false;
-  for (const d in por) { const f = E.feitos[d]; if (!f || f.nao || f.km !== por[d].km) { anota(E, pl, d, {km: por[d].km, seg: por[d].seg, rel: true}, hoje); novo = true; }
+  for (const d in por) { const f = E.feitos[d]; if (!f || f.nao || f.km !== por[d].km) { anota(E, pl, d, {...(f?.sente && {sente: f.sente}), ...(f?.nota && {nota: f.nota}), km: por[d].km, seg: por[d].seg, rel: true}, hoje); novo = true; }
     /* prova ou teste corrido: o tempo dele passa a valer pros ritmos */
     const x = E.passado[d] || pl.dias[d], v = x && (x.tipo === 'prova' && x.km >= 4.5 ? x.km : x.tipo === 'teste' ? 5 : 0); if (v && por[d].tempo && Math.abs(por[d].maior - v) / v < .05 && E.cfg.marca?.em !== d) { E.cfg.marca = {km: v, seg: Math.round(por[d].tempo * v / por[d].maior), em: d}; novo = true; } }
   if (R.desde && !R.cego && Object.keys(por).length) for (let d = [R.desde, E.cfg.inicio, mais(hoje, -13)].sort()[2]; d < hoje; d = mais(d, 1)) if (!E.feitos[d] && (d in E.passado ? E.passado[d] : pl.dias[d])) { anota(E, pl, d, {nao: true, rel: true}, hoje); novo = true; }

@@ -160,6 +160,12 @@ function linhaProvaPerto(d) {
   return `<li><button data-a="prova" data-id="${esc(p.id)}"><i class="bola a"></i><span><b>${d === hoje ? n === 1 ? 'A prova é amanhã' : `Faltam ${n} dias pra prova` : n === 1 ? 'Véspera da prova' : `${n} dias antes da prova`}</b><small>${t}</small></span>${SETA}</button></li>`;
 }
 
+/* quem escolheu um alvo vê o alvo no topo do dia da prova, e não o que caberia hoje */
+function comAlvo(x, r) {
+  const p = x.tipo === 'prova' && x.passos[0].z !== 'leve' && pl.r && pl.provas.find(q => q.data === x.data), T = p && alvoGuardado(p);
+  return T ? {...r, sub: `${num(x.km)} km a ${pace(Math.round(T / p.km))} por km`, t: `Seu alvo: ${tempoP(T)}`} : r;
+}
+
 /* ---------- os botões ---------- */
 function mexeAlvo(n) {
   const p = provaAberta(), b = baseP(p), k = chaveP(p), a = {...E.cfg.alvos}, T = n ? lim(alvoP(p) + n * passoP(p), Math.ceil(b * .8 / passoP(p)) * passoP(p), Math.floor(b * 1.4 / passoP(p)) * passoP(p)) : b;
