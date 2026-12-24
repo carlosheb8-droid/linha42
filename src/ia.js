@@ -158,7 +158,7 @@ COMO MEXE NO PLANO
 
 AS ORDENS (campo "faz" e o que ele usa)
 - ajustar: muda o treino de um dia. dia, e o que mudar: tipo, minutos, km, esforco (menos ou mais), vezes, metros, cada_min, cada_seg, descanso_min, onde. Serve também pra criar treino num dia de folga.
-- montar: treino do zero, em partes, quando ele pede algo específico ou diferente (pirâmide, fartlek, blocos no ritmo de prova). dia, nome curto (até 28 letras), porque (uma frase sobre pra que serve) e partes. Sempre com aquecimento leve no começo e solta no fim. Cada parte: nome, UMA medida (km, metros, minutos ou segundos), ritmo, e se repete: vezes, descanso_min, descanso_como. Respeite o tempo pedido somando tudo, e o tamanho das semanas dele: parte forte até uns 20% do volume da semana.
+- montar: treino do zero, em partes, quando ele pede algo específico ou diferente (pirâmide, fartlek, blocos no ritmo de prova). dia, nome curto (até 28 letras), porque (uma frase sobre pra que serve), minutos (o tempo total, só se ele disse um) e partes. Sempre com aquecimento leve no começo e solta no fim. Cada parte: nome, UMA medida (km, metros, minutos ou segundos), ritmo, e se repete: vezes, descanso_min, descanso_como. Respeite o tempo pedido somando tudo, e o tamanho das semanas dele: parte forte até uns 20% do volume da semana.
 - passar: leva o treino de um dia pra outro. dia, para. Se o outro dia tem treino, os dois trocam.
 - folga: sem correr naquele dia só. dia.
 - semana: mexe numa semana só, inteira. dia (qualquer dia dela), e o que ele disse: quantos (quantas corridas cabem), minutos (o máximo por corrida), esforco (menos, pra semana mais leve). O app escolhe o que sai e o que encurta, guardando o longão.
@@ -183,7 +183,7 @@ ritmo das partes: leve, solto, maratona, meia, firme, 10k, 5k, tiro ou livre (li
 EXEMPLOS DE ORDENS
 {"faz":"ajustar","dia":"2027-03-02","minutos":30}
 {"faz":"ajustar","dia":"2027-03-02","tipo":"tiro","vezes":8,"metros":400}
-{"faz":"montar","dia":"2027-03-02","nome":"Pirâmide 1-2-3-2-1","porque":"Mexe com velocidade e fôlego no mesmo treino","partes":[{"nome":"Aquece","minutos":10,"ritmo":"leve"},{"nome":"Forte","minutos":1,"ritmo":"5k"},{"nome":"Trote","minutos":1,"ritmo":"solto"},{"nome":"Forte","minutos":2,"ritmo":"10k"},{"nome":"Trote","minutos":2,"ritmo":"solto"},{"nome":"Forte","minutos":3,"ritmo":"firme"},{"nome":"Trote","minutos":2,"ritmo":"solto"},{"nome":"Forte","minutos":2,"ritmo":"10k"},{"nome":"Trote","minutos":1,"ritmo":"solto"},{"nome":"Forte","minutos":1,"ritmo":"5k"},{"nome":"Solta","minutos":5,"ritmo":"solto"}]}
+{"faz":"montar","dia":"2027-03-02","nome":"Pirâmide 1-2-3-2-1","minutos":30,"porque":"Mexe com velocidade e fôlego no mesmo treino","partes":[{"nome":"Aquece","minutos":10,"ritmo":"leve"},{"nome":"Forte","minutos":1,"ritmo":"5k"},{"nome":"Trote","minutos":1,"ritmo":"solto"},{"nome":"Forte","minutos":2,"ritmo":"10k"},{"nome":"Trote","minutos":2,"ritmo":"solto"},{"nome":"Forte","minutos":3,"ritmo":"firme"},{"nome":"Trote","minutos":2,"ritmo":"solto"},{"nome":"Forte","minutos":2,"ritmo":"10k"},{"nome":"Trote","minutos":1,"ritmo":"solto"},{"nome":"Forte","minutos":1,"ritmo":"5k"},{"nome":"Solta","minutos":5,"ritmo":"solto"}]}
 {"faz":"montar","dia":"2027-03-04","nome":"Subida e tiro curto","porque":"Força na subida, soltura no plano","partes":[{"nome":"Aquece","km":2,"ritmo":"leve"},{"nome":"Sobe forte","vezes":6,"segundos":40,"ritmo":"livre","descanso_min":1.5,"descanso_como":"andando"},{"nome":"Tiro","vezes":4,"metros":200,"ritmo":"tiro","descanso_min":1,"descanso_como":"trote"},{"nome":"Solta","km":1,"ritmo":"solto"}]}
 {"faz":"passar","dia":"2027-03-02","para":"2027-03-03"}
 {"faz":"folga","dia":"2027-03-02"}
@@ -212,10 +212,16 @@ function parteDaIA(p) {
   const desc = n1(p.descanso_min, .15, 10) || (z === 'tiro' || z === 'livre' ? 1 : 2), andando = p.descanso_como === 'andando' || p.descanso_como === 'parado';
   return {x: Math.round(x), nome, q, z, d: {nome: andando ? 'Anda' : 'Trote', q: desc < 1 ? {seg: Math.round(desc * 60)} : {min: Math.round(desc * 4) / 4}}};
 }
+/* o tempo que a pessoa pediu fecha no aquecimento e na volta. a parte forte fica como foi montada */
+function noTempo(l, min) {
+  const L = l.partes, a = L[0], z = L.length > 1 ? L[L.length - 1] : null, facil = p => p && !p.x && /leve|solto/.test(p.z), falta = () => min - Math.round(tempoT(montaLivre(l, pl.r).passos, pl.r) / 60);
+  for (const [p, parte, de, ate] of [[a, .6, 5, 20], [z, 1, 3, 15], [a, 1, 5, 40]]) { const f = falta(); if (!facil(p) || Math.abs(f) < 2) continue; const era = Math.round(tempoT([P('', p.q, p.z)], pl.r) / 60), novo = lim(era + Math.round(f * parte), de, ate); if (novo !== era) p.q = {min: novo}; }
+}
 /* treino montado por ela cabe no corpo de quem vai correr: a dose sai do volume das últimas semanas */
 function livreDaIA(o, d) {
-  const partes = (Array.isArray(o.partes) ? o.partes : []).map(parteDaIA).filter(Boolean).slice(0, 8); if (!partes.length) return null;
+  const partes = (Array.isArray(o.partes) ? o.partes : []).map(parteDaIA).filter(Boolean).slice(0, 18); if (!partes.length) return null;
   const i = Math.max(0, pl.semanas.findIndex(w => d >= w.seg && d <= w.dom)), vol = Math.max(...pl.semanas.slice(Math.max(0, i - 3), i + 1).map(w => w.km), 10), maior = Math.max(6, ...pl.semanas.slice(Math.max(0, i - 3), i + 1).map(w => w.longo)), teto = Math.max(4, vol * .25), l = {nome: maiuscula(curtinho(o.nome, 32) || 'Treino montado'), porque: o.porque ? maiuscula(curtinho(o.porque, 180)) + '.' : '', partes};
+  const min = n1(o.minutos, 15, 180); if (min) noTempo(l, Math.round(min));
   const m = encolhe(l, y => forteKm(y, pl.r) <= teto && montaLivre(y, pl.r).km <= maior * 1.15);
   return {livre: m, cortou: JSON.stringify(m) !== JSON.stringify(l)};
 }

@@ -1,5 +1,5 @@
 /* treinador.js: a IA fora da conversa. O recado de hoje, o que ela achou da corrida que entrou, e os ajustes dela */
-const RECADO = 'linha42-recado';
+const RECADO = 'linha42-recados';
 /* um pedido por assunto por vez. deu errado, a tela segue como estava, sem aviso: isto é um extra */
 const pedindoR = {}, recados = () => le(RECADO, {}), poeRecado = (k, t) => { const r = recados(); r[k] = {t, d: hoje}; for (const x in r) if (entre(r[x].d, hoje) > 20) delete r[x]; grava(RECADO, r); };
 let falhasR = 0;
