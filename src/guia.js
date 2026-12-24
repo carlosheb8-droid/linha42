@@ -34,17 +34,17 @@ function vRelogio() {
 }
 function rAnda(n) { R.passo = n; R.abriu = ''; naMao = false; avisoR = ''; guardaR(); pinta(); scrollTo(0, 0); }
 const POR_QUE = {chave: 'O Intervals não aceita mais a chave. Desliga e cola uma nova.', rede: 'Sem internet agora. Eu tento de novo sozinho.', cheio: 'O Intervals pediu um tempo. Eu tento de novo sozinho.', erro: 'O Intervals não respondeu. Eu tento de novo sozinho.'};
-const naAgenda = () => { let n = 0; for (let i = 0; i < 14; i++) { const d = mais(hoje, i), x = pl.dias[d]; if (x && x.tipo !== 'prova' && !x.foi && !x.perdeu && !E.feitos[d]) n++; } return n; };
+const naAgenda = () => Object.keys(le(LA, {})).filter(d => d >= hoje && pl.dias[d] && !E.feitos[d]).length;
 const horaDe = ms => { const d = new Date(ms); return `${iso(d) === hoje ? 'hoje' : curto(iso(d))} às ${d.getHours()}:${p2(d.getMinutes())}`; };
 function painelR(m) {
   const n = naAgenda(), t = R.retrato;
-  return `${R.erro ? `<p class="ruim" role="status">${POR_QUE[R.erro] || POR_QUE.erro}</p>` : !R.em ? '<p class="bom" role="status">Mandando os treinos…</p>' : m.manda ? `<p class="bom" role="status">${n} ${n === 1 ? 'treino mandado' : 'treinos mandados'}, até ${porExtenso(mais(hoje, 13))}.</p>` : '<p class="bom" role="status">Ligado. As corridas voltam pra cá sozinhas.</p>'}
+  return `${R.erro ? `<p class="ruim" role="status">${POR_QUE[R.erro] || POR_QUE.erro}</p>` : !R.em ? '<p class="bom" role="status">Mandando os treinos…</p>' : m.manda ? `<p class="bom" role="status">${R.resto ? `${n} treinos na agenda. ${R.resto === 'indo' ? 'Mandando o resto…' : 'O resto vai sozinho daqui a pouco.'}` : n === 1 ? 'O treino que falta está na agenda.' : `Os ${n} treinos até a prova estão na agenda.`}</p>` : '<p class="bom" role="status">Ligado. As corridas voltam pra cá sozinhas.</p>'}
   ${R.falta && m.manda ? `<div class="ruim"><p>Falta uma coisa: no quadro do ${m.nome}, marca “Carregar treinos planejados”.</p>${sai(LUGAR.liga, 'Abrir Conexões', 'vazio')}</div>` : ''}
   ${R.recusou ? `<p class="ruim">O ${m.nome} recusou o treino de ${DIAS[dsem(R.recusou)]}. Segue por aqui nesse dia.</p>` : ''}
   ${t ? `<div class="pergunta" style="margin-top:18px;border-radius:18px;margin-inline:0"><p>Li as suas corridas: ${t.vol} km por semana, a maior de ${t.maior} km${t.marca ? `, ${nomeKm(t.marca.km)} em ${relogioDe(t.marca.seg)}` : ''}. Refaço o plano com isso?</p><div class="dupla"><button class="cheio" data-a="retrato">Refazer</button><button class="vazio" data-a="semretrato">Não</button></div></div>` : ''}
   ${m.depois ? `<h2>${m.manda ? 'No relógio' : 'Bom saber'}</h2><ul class="mudou">${m.depois.map(x => `<li>${x}</li>`).join('')}</ul>` : ''}
   ${R.cego ? '<p class="mudo">O Intervals parou de mostrar o que o seu relógio grava, por regra da marca. Os treinos continuam indo. Na volta, marca aqui com um toque.</p>' : ''}
-  ${acabou ? '<button class="cheio largo" data-v="hoje">Ver o treino de hoje</button>' : ''}<ul class="linhas"><li><button data-a="confere"><b>Conferir agora</b><span class="fim">${R.em ? horaDe(R.em) : ''}</span></button></li><li><button data-a="desliga"><span><b>Desligar</b><small>Tira a chave deste aparelho. O que já foi pra agenda fica lá</small></span></button></li></ul>`;
+  ${acabou ? '<button class="cheio largo" data-v="hoje">Ver o treino de hoje</button>' : ''}<ul class="linhas"><li><button data-a="confere"><b>${m.manda ? 'Mandar tudo agora' : 'Conferir agora'}</b><span class="fim">${R.em ? horaDe(R.em) : ''}</span></button></li><li><button data-a="desliga"><span><b>Desligar</b><small>Tira a chave deste aparelho e os treinos da agenda</small></span></button></li></ul>`;
 }
 /* o Intervals diz se a pessoa deixou de marcar o envio de treinos no quadro do relógio */
 const faltaMarcar = eu => { const c = Object.keys(eu || {}).find(c => c.includes(R.marca) && /upload.*workouts|workouts.*upload/.test(c)); return !!c && eu[c] === false; };
@@ -55,13 +55,23 @@ async function ligaRelogio(k = ($('#k')?.value || '').trim()) {
   if (!pareceChave(k)) { naMao = true; avisoR = k ? 'Isso não parece a chave. Ela é uma linha só, de letras e números, sem espaço.' : ''; pinta(); return $('#k').focus(); }
   ligando = true; avisoR = ''; pinta();
   try {
-    const eu = await inter('', {chave: k});
+    await saindo; const eu = await inter('', {chave: k});
     grava(CHAVE, k); Object.assign(R, {desde: hoje, erro: '', falta: faltaMarcar(eu), em: 0, abriu: ''}); ligando = false; naMao = false; acabou = true; guardaR(); pinta(); scrollTo(0, 0);
     await sincroniza();
     const t = await retrato().catch(() => null); if (t && entre(E.cfg.inicio, hoje) < 15) { R.retrato = t; guardaR(); if (vista === 'relogio') pinta(); }
   } catch (e) { ligando = false; avisoR = e.code === 'chave' ? 'O Intervals não aceitou essa chave. Copia de novo, inteira.' : e.code === 'rede' ? 'Sem internet agora. Tenta de novo daqui a pouco.' : 'O Intervals não respondeu. Tenta de novo daqui a pouco.'; pinta(); }
 }
-function desligaRelogio() { grava(CHAVE, null); grava(LA, null); Object.assign(R, {em: 0, erro: '', falta: false, retrato: null, recusou: '', cego: false, desde: '', passo: null, abriu: ''}); acabou = false; guardaR(); pinta(); avisa('Relógio desligado.'); }
+/* desliga: a chave sai na hora, o envio que estava indo para, e o que este app pôs na agenda sai de lá */
+let saindo = null;
+function soltaRelogio() {
+  const chave = le(CHAVE, null); clearTimeout(depois); outra = false; grava(CHAVE, null);
+  return saindo = (async () => { let ok = false; try { await indo; await limpaAgenda(chave); ok = true; } catch {} grava(LA, null); saindo = null; return ok; })();
+}
+async function desligaRelogio() {
+  const zera = () => { Object.assign(R, {em: 0, erro: '', falta: false, retrato: null, recusou: '', cego: false, desde: '', passo: null, abriu: '', resto: ''}); guardaR(); };
+  const p = soltaRelogio(); zera(); acabou = false; pinta(); avisa('Relógio desligado.');
+  const ok = await p; if (!ligado()) { zera(); if (!ok) avisa('Relógio desligado. O que já foi pra agenda ficou lá.'); }
+}
 /* refaz o plano com o que o relógio mostrou. também passa pelo antes e depois */
 function usaRetrato() {
   const t = R.retrato, c = copia(E.cfg); Object.assign(c, {vol: t.vol, maior: t.maior, ...(t.marca && {marca: t.marca})}); R.retrato = null; guardaR();

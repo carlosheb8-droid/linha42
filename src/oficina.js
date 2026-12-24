@@ -43,7 +43,7 @@ function pintaJeito() {
   $('#folha .f-corpo').scrollTop = y; const el = $('#j-linha'); anima(el, J.de, novo, {alt: 80, ja: dentro(hoje)}, 500); J.de = novo;
 }
 function mexeJeito(b) {
-  const k = b.dataset.k, x = b.dataset.x, c = E.cfg; E.ultima = {txt: 'o jeito do plano', cfg: copia(c), feitos: E.feitos, linha: E.linha};
+  const k = b.dataset.k, x = b.dataset.x, c = E.cfg, u = E.ultima?.jeito && E.ultima.em === hoje ? E.ultima : null; guardaAntes('o jeito do plano', c, E.feitos); if (u) Object.assign(E.ultima, {cfg: u.cfg, feitos: u.feitos, linha: u.linha}); E.ultima.jeito = true;
   if (k === 'volume') c.ajuste = +x; else { c.gosto = {...c.gosto}; if (x === '' || x === 'misto' || x === 'km') delete c.gosto[k]; else c.gosto[k] = /^(fortes|teto)$/.test(k) ? +x : x; }
-  const y = scrollY; calcula(); salva(); pinta(); scrollTo(0, y); pintaJeito(); marcaEnvio();
+  E.ultima.pos.cfg = copia(c); const y = scrollY; calcula(); salva(); pinta(); scrollTo(0, y); pintaJeito(); marcaEnvio();
 }

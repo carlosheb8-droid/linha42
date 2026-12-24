@@ -118,7 +118,8 @@ function respondeQ(b) {
 function montaPlano() {
   const c = cfgQ(), v = E.cfg, igual = (a, b) => JSON.stringify(a) === JSON.stringify(b);
   /* mudou só a prova, os dias ou o tempo: o que já foi corrido continua valendo */
-  if (Q.edita && Q.vol === novoQ().vol && Q.maior === novoQ().maior) { const de = trilhoDe(pl), marca = c.marca && v.marca && c.marca.km === v.marca.km && c.marca.seg === v.marca.seg ? v.marca : c.marca; E.ultima = {txt: 'a ficha', cfg: copia(v), feitos: E.feitos, linha: E.linha}; E.cfg = {...v, provas: igual(c.provas.map(p => p.id), v.provas.map(p => p.id)) ? v.provas : c.provas, dias: c.dias, longo: c.longo, marca}; calcula(); salva(); veioDe = de; vai('caminho'); marcaEnvio(); return avisa('Plano refeito.', 'Desfazer', desfaz); }
+  if (Q.edita && Q.vol === novoQ().vol && Q.maior === novoQ().maior) { const de = trilhoDe(pl), marca = c.marca && v.marca && c.marca.km === v.marca.km && c.marca.seg === v.marca.seg ? v.marca : c.marca; const n = {...v, provas: igual(c.provas.map(p => p.id), v.provas.map(p => p.id)) ? v.provas : c.provas, dias: c.dias, longo: c.longo, marca}; guardaAntes('a ficha', n, E.feitos); E.cfg = n; calcula(); salva(); veioDe = de; vai('caminho'); marcaEnvio(); return avisa('Plano refeito.', 'Desfazer', desfaz); }
   if (v) { c.gosto = v.gosto; c.ajuste = v.ajuste || 0; c.fora = [...(v.fora || []).filter(f => f.ate >= hoje), ...c.fora]; }
-  Object.assign(E, {cfg: c, feitos: {}, passado: {}, frente: {}, ultima: null, linha: null}); dia = c.inicio; semSel = -1; desenhoQ = null; calcula(); salva(); novinho = true; vai('caminho'); marcaEnvio();
+  const tudo = v && {cfg: v, feitos: E.feitos, passado: E.passado, frente: E.frente, linha: E.linha};
+  Object.assign(E, {cfg: c, feitos: {}, passado: {}, frente: {}, ultima: tudo ? {txt: 'plano novo', em: hoje, tudo} : null, linha: null}); dia = c.inicio; semSel = -1; desenhoQ = null; calcula(); salva(); novinho = true; vai('caminho'); marcaEnvio();
 }

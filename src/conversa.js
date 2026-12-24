@@ -71,14 +71,16 @@ function pePronto(sim) {
   if (sim) $('#folha').insertAdjacentHTML('beforeend', '<div class="f-pe"><button class="cheio largo" data-a="vale">Confirmar</button><button class="texto" data-a="fecha">Deixa como estava</button></div>');
 }
 /* guarda o jeito de antes, pra dar pra desfazer */
-function troca(r, txt, passado) { E.ultima = {txt, cfg: E.cfg, feitos: E.feitos, linha: E.linha}; E.cfg = r.cfg; E.feitos = r.feitos; if (passado) E.passado = passado; calcula(); salva(); }
+const guardaAntes = (txt, c, f, fala) => { E.ultima = {txt, em: hoje, fala, cfg: copia(E.cfg), feitos: copia(E.feitos), linha: E.linha, pos: {cfg: copia(c), feitos: copia(f)}}; };
+function troca(r, txt, passado, fala = true) { guardaAntes(txt, r.cfg, r.feitos, fala); E.cfg = r.cfg; E.feitos = r.feitos; if (passado) E.passado = passado; calcula(); salva(); }
 /* muda na hora, na frente da pessoa */
 function valeJa() {
   const {r, txt, passado} = M, antes = viagem().pos, x0 = r.dia && pl.dias[r.dia]; troca(r, txt, passado); fecha();
   if (r.corridas) { const d = r.corridas[r.corridas.length - 1]; if (vista !== 'hoje') vista = 'hoje'; dia = d > hoje ? hoje : d; pinta(); scrollTo(0, 0); marcaEnvio(); return d <= pl.alvo.data ? abreChegada(d, antes) : undefined; }
-  if (r.dia) dia = r.dia; else if (r.furo) dia = r.furo[r.furo.length - 1];
+  if (r.dia) dia = r.dia; else if (r.furo) dia = r.furo[r.furo.length - 1]; else if (r.passou) dia = r.passou[0];
   vista = 'hoje'; pinta(); scrollTo(0, 0); marcaEnvio(); mexeu();
   if (r.furo) { const x = pl.dias[dia]; return avisa(x?.foi ? `${titulo(x)} passou pra ${quando(x.foi)}.` : x && ehForte(x) ? 'Não cabe mais nesta semana. O plano segue.' : 'Tudo bem. O plano segue.', 'Desfazer', desfaz); }
+  if (r.passou) { const x = pl.dias[r.passou[1]]; return avisa(x ? `${titulo(x)} passou pra ${quando(r.passou[1])}.` : 'Pronto, passou.', 'Desfazer', desfaz); }
   const x = pl.dias[r.dia]; avisa(r.cansado ? 'Cortei pra um leve curto. Se nem isso der, folga.' : x0 && x && titulo(x0) === titulo(x) ? x.onde && x.onde !== x0.onde ? `Pronto, ${LUGAR_T[x.onde]}.` : `Pronto: ${resumo(x).t || titulo(x)}.` : `Agora é ${titulo(x)}.`.replace('é L', 'é l'), 'Desfazer', desfaz);
 }
 /* pisca o treino que acabou de mudar */
@@ -92,7 +94,15 @@ function vale() {
   avisa('Plano refeito.', 'Desfazer', desfaz);
 }
 let veioDe = null;
-function desfaz() { if (!E.ultima) return; const de = trilhoDe(pl); E.cfg = E.ultima.cfg; E.feitos = E.ultima.feitos; if (E.ultima.linha) E.linha = E.ultima.linha; E.ultima = null; if (!E.feitos[hoje]) delete E.passado[hoje]; calcula(); salva(); fecha(); fechaChegada(); if (vista === 'caminho') veioDe = de; pinta(); marcaEnvio(); avisa('Voltou como estava.'); }
+/* volta o que a última mudança mexeu. o que a pessoa fez depois dela (marcou corrida, ajustou outro treino) fica */
+function semAMudanca(velho, pos, agora1) {
+  if (!pos) return velho; const r = {...velho}, igual = (a, b) => JSON.stringify(a ?? null) === JSON.stringify(b ?? null);
+  for (const k of new Set([...Object.keys(agora1), ...Object.keys(pos)])) if (!igual(agora1[k], pos[k])) { if (k === 'ajustes') r[k] = semAMudanca(velho[k] || {}, pos[k] || {}, agora1[k] || {}); else if (agora1[k] === undefined) delete r[k]; else r[k] = agora1[k]; }
+  return r;
+}
+function desfaz() { const u = E.ultima; if (!u) return; const de = trilhoDe(pl); if (u.tudo) { Object.assign(E, u.tudo); novinho = false; } else { E.cfg = semAMudanca(u.cfg, u.pos?.cfg, E.cfg); E.feitos = semAMudanca(u.feitos, u.pos?.feitos, E.feitos); if (u.linha) E.linha = u.linha; } E.ultima = null; if (!E.feitos[hoje]) delete E.passado[hoje]; calcula(); salva(); fecha(); fechaChegada(); if (vista === 'caminho') veioDe = de; pinta(); marcaEnvio(); avisa('Voltou como estava.'); }
+/* a pausa acabou antes da hora */
+function voltei() { const r = aplica([{t: 'voltei'}], {hoje, cfg: E.cfg, feitos: E.feitos, pl}, {}); if (!r.mexeu) return; troca(r, 'a pausa acabou antes', null, false); vista = 'hoje'; dia = hoje; pinta(); scrollTo(0, 0); marcaEnvio(); avisa('Boa. O plano retoma daqui, por baixo.', 'Desfazer', desfaz); }
 
 /* ---------- pergunta que o próprio plano responde ---------- */
 const O_QUE = {longao: 'É a corrida mais comprida da semana, sempre devagar. É ela que ensina o corpo a aguentar a prova.', firme: 'É um ritmo que você seguraria por uma hora: dá pra falar frase curta, não dá pra conversar.', tiro: 'Um trecho curto e rápido, com descanso no meio. Puxa a velocidade.', variado: 'Acelerar e soltar sem olhar o relógio. É treino forte com cara de brincadeira.', progressivo: 'Começa leve e termina firme. Ensina a guardar perna pro fim.', retas: 'Uns 100 metros acelerando solto, sem chegar no máximo, com trote no meio.', solta: 'Aquecer é trotar antes da parte forte. Soltar é trotar depois, pra baixar aos poucos.', pace: 'É quantos minutos você leva pra fazer um km. 6:00 é um km a cada seis minutos.'};

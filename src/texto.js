@@ -97,6 +97,7 @@ const MAL = {febre: /\b(gripad[oa]|gripe|febre|resfriad[oa]|doente|covid|dengue|
 const PASSOU = /\b(corri|fiz|rodei|treinei|acabei|completei|terminei|fechei|corremos|feito)\b/, TIPOS = [['subida', /\b(subida)\b/], ['variado', /\b(fartlek|variado|brinca\w*|solto e rapido)\b/], ['progressivo', /\b(progressiv[oa]|crescente|terminar forte|acelerando)\b/], ['tiro', /\b(tiros?|velocidade|explosao|series? curtas?|sprints?)\b/], ['firme', /\b(limiar|tempo run|firme|moderad[oa])\b/], ['ritmo', /\b(ritmo de (?:prova|maratona|meia|10 km|5 km)|no ritmo)\b/], ['leve', /\b(leve|regenerativ[oa]|trote|solto|soltinho|de boa|tranquil[oa]|suave|devagar)\b/]];
 const minDe = c => { let m; if ((m = /\b(\d) ?h ?(\d{1,2})?\b/.exec(c)) && !/\b(?:as|das|ate as) \d/.test(c)) return m[1] * 60 + (+m[2] || 0); if ((m = /\b(\d{2,3}) min\b/.exec(c))) return +m[1]; return 0; };
 /* datas na ordem em que aparecem na frase: "troca quinta por quarta" */
+const V_PASSA = /\b(?:pass(?:a|ar|o)|deix(?:a|ar|o)|jog(?:a|ar|o)|fica|ficar|mud(?:a|ar|o)|empurra\w*|adi(?:a|ar|o)|transfer\w*|move|mover|leva|levar|bota|coloca|poe|faco)\b/;
 const ordemDatas = (c, hoje) => [...c.matchAll(new RegExp(`\\b(${RD})`, 'g'))].map(x => umaData(x[1], hoje, {prox: /semanaquevem/.test(c)})).filter(Boolean);
 /* pra onde vai: a data depois do "pra" */
 const paraOnde = (c, hoje) => { const m = [...c.matchAll(new RegExp(`\\b(?:pra|na|no|faco|fazer|fica|deixa)(?: o| a| de)? (${RD})`, 'g'))].pop() || new RegExp(`\\b(${RD}) (?:eu )?(?:faco|corro|compenso|recupero)\\b`).exec(c); return m && umaData(m[1], hoje, {prox: /semanaquevem/.test(c)}); };
@@ -123,6 +124,12 @@ function ordem(c, cx) {
   if (tem(/^ (?:quantos?|qual|quais|que|o que e|por ?que|porque|quando|como|o que|da tempo|sera que)\b/) && !tem(/\bsub\b/)) { const p = pergunta(c, cx, fut); if (p) return p; }
   if (tem(/\bou\b/) && ordemDatas(c, hoje).length === 2 && !tem(/\bnao\b/)) return {t: 'perg', q: 'ou', de: ordemDatas(c, hoje)[0], para: ordemDatas(c, hoje)[1]};
 
+  /* "passa pra amanhã", "hoje não, amanhã", "deixa pra sábado": só o verbo e o dia. é o treino que está na tela */
+  const od0 = ordemDatas(c, hoje), solto = c.replace(new RegExp(`\\b(${RD})`, 'g'), ' ').replace(/\b(?:passa|passar|passo|deixa|deixar|deixo|joga|jogar|jogo|fica|ficar|muda|mudar|mudo|empurra|empurrar|adia|adiar|adio|transfere|transferir|move|mover|leva|levar|bota|coloca|poe|faco|faz|fazer|corro|correr|treino|treinar|corrida|vai|vou|nao|da|dar|rola|rolar|posso|consigo|conseguir|quero|prefiro|pra|n[oa]|[oae]|de|so|ele|isso|ess[ea]|est[ea]|entao|melhor|acho|que|eu|mas|ai|sim|pode|ser|vamos|bora|mesmo|entao)\b/g, ' ').replace(/[\s,.!?]/g, '');
+  if (!solto && od0.length && od0.length < 3 && (V_PASSA.test(c) || tem(/\bhoje\b/) && nao)) {
+    const l = nao && od0[1] === hoje ? [hoje, od0[0]] : od0, para = l[l.length - 1], de = l.length > 1 ? l[0] : cx.dia > hoje && cx.dia !== para ? cx.dia : hoje;
+    if (para > hoje && de >= hoje && de !== para) return pl?.dias[para] && !tem(/\btroc/) && (nao || /\b(?:deix\w+|adi[ao]\w*|empurr\w+)\b/.test(c)) ? {t: 'folga', l: [de]} : {t: 'move', de, para};
+  }
   /* hoje não rola, faço amanhã */
   const outroDia = paraOnde(c, hoje);
   if (tem(/\bnao (?:fiz|deu|da|rola|rolou|vai dar|vou conseguir|consigo|posso|consegui)\b|\bsem tempo\b/) && tem(/\b(faco|fazer|passa|jog[ao]|deix[ao]|fica|troco|mudo|compenso|corro)\b/) && outroDia && outroDia > hoje && !tem(/\blongao\b/) && ordemDatas(c, hoje).length <= 2 && (ordemDatas(c, hoje)[0] !== outroDia || ordemDatas(c, hoje).length === 1)) return {t: 'move', de: ordemDatas(c, hoje).find(d => d !== outroDia) || hoje, para: outroDia};

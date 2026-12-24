@@ -324,3 +324,5 @@ a.texto{display:flex;align-items:center;justify-content:center}
 #aviso button{flex:none;font-weight:700;text-decoration:underline;text-underline-offset:4px;min-height:46px;margin:-10px -20px -10px -10px;padding:0 20px 0 10px}
 @media(max-height:640px){.hoje .quando{margin-top:16px}}
 @media(max-width:340px){:root{--lado:16px}#barra button:not(.cheio){padding:0 9px}#barra .cheio{font-size:16px}}
+.volta-p{display:flex;align-items:center;justify-content:space-between;gap:14px}
+.volta-p .vazio:not(.largo){flex:none}

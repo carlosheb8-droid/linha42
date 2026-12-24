@@ -129,7 +129,9 @@ function aplica(ordens, cx, esc = {}) {
       const de = o.de;
       if (!pl.dias[de]) { r.falas.push(de === hoje ? 'Hoje não tem treino pra mudar.' : `Em ${porExtenso(de)} não tem treino pra mudar.`); continue; }
       if (pl.dias[de].tipo === 'prova' || pl.dias[o.para]?.tipo === 'prova') { r.falas.push('Prova não muda de dia.'); continue; }
-      c.trocas.push([de, o.para]); mexe();
+      c.trocas.push([de, o.para]);
+      /* pra um dia livre desta semana, vale na hora. se o outro dia também tem treino, os dois trocam, e isso aparece antes */
+      const livre = !pl.dias[o.para] && entre(hoje, o.para) < 8; if (livre) r.passou = [de, o.para]; mexe(livre);
     } else if (o.t === 'extra') { const x = pl.dias[o.d]; if (x) r.falas.push(`${o.d === hoje ? 'Hoje' : porExtenso(o.d)} já tem treino: ${x.nome.toLowerCase()}, ${num(x.km)} km.`); else { c.extra[o.d] = lim(o.km || (o.min ? Math.round(o.min * 60 / paceZ('leve', pl.r)) : 5), 2, 15); r.dia = o.d; mexe(true); } }
   }
   /* mais de uma coisa ao mesmo tempo: mostra antes */

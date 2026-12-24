@@ -9,7 +9,7 @@ for(let t=0;t<N;t++){
  const alvoK=um([42.195,42.195,21.0975,10,5]),alvoD=M.mais(inicio,ent(alvoK>30?70:alvoK>15?45:30,270)),provas=[{id:'a',nome:'A',data:alvoD,km:alvoK,alvo:true}];
  for(let k=ent(0,2);k>0;k--){const d=M.mais(inicio,ent(10,M.entre(inicio,alvoD)-7));if(d>inicio&&d<alvoD&&!provas.some(p=>Math.abs(M.entre(p.data,d))<10))provas.push({id:'p'+k,nome:'P'+k,data:d,km:um([5,10,21.0975,21.0975,42.195]),...(rnd()<.2&&{modo:um(['treino','valendo'])})})}
  const fora=[];if(rnd()<.3){const de=M.mais(inicio,ent(5,120));fora.push({de,ate:M.mais(de,ent(2,30)),motivo:'viagem'})}
- const c={inicio,dias,longo,vol,maior,marca:rnd()<.7?{km:10,seg:ent(2100,4500)}:null,provas,fora,ajuste:um([-1, ...(process.env.GOSTO && {gosto: {fortes: [undefined, 0, 1, 2][Math.floor(Math.random() * 4)], tipo: [undefined, 'tiro', 'firme', 'subida', 'variado'][Math.floor(Math.random() * 5)], teto: [undefined, 18, 24, 30][Math.floor(Math.random() * 4)], medida: [undefined, 'min'][Math.floor(Math.random() * 2)]}}),0,0,0,1])};
+ const c={inicio,dias,longo,vol,maior,marca:rnd()<.7?{km:10,seg:ent(2100,4500)}:null,provas,fora,ajuste:um([-1,0,0,0,1]),...(process.env.GOSTO&&{gosto:{fortes:um([undefined,0,1,2]),tipo:um([undefined,'tiro','firme','subida','variado']),teto:um([undefined,18,24,30]),medida:um([undefined,'min'])}})};
  let p;try{p=M.plano(c)}catch(e){anota('quebrou: '+e.message,c,e.stack.split('\n')[1]);continue}
  n++;nivel[p.nivel]=(nivel[p.nivel]||0)+1;
  const L=Object.values(p.dias).sort((a,b)=>a.data<b.data?-1:1),estaFora=d=>fora.some(f=>d>=f.de&&d<=f.ate);
