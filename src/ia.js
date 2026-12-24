@@ -32,17 +32,16 @@ function aquece() {
 }
 
 /* ---------- a conversa com o Google, com o texto chegando aos poucos ---------- */
-const MODELOS = ['gemini-3.5-flash-lite', 'gemini-3.1-flash-lite', 'gemini-3.8-flash', 'gemini-3.6-flash'], semNivel = new Set(), semForma = new Set(), dormindo = {};
-async function umModelo(m, corpo, forma, {signal, aoTexto}) {
-  const minha = chaveIA(), g = {...corpo.generationConfig, ...(!semNivel.has(m) && {thinkingConfig: {thinkingLevel: /lite/.test(m) ? 'minimal' : 'low'}}), ...(forma && {responseMimeType: 'application/json', ...(!semForma.has(m) && {responseSchema: forma})})};
+const MODELOS = ['gemini-3.1-flash-lite', 'gemini-3.5-flash-lite', 'gemini-3.8-flash', 'gemini-3.6-flash'], semNivel = new Set(), dormindo = {};
+async function umModelo(m, corpo, json, {signal, aoTexto}) {
+  const minha = chaveIA(), g = {...corpo.generationConfig, ...(!semNivel.has(m) && {thinkingConfig: {thinkingLevel: /lite/.test(m) ? 'minimal' : 'low'}}), ...(json && {responseMimeType: 'application/json'})};
   const url = minha ? `https://generativelanguage.googleapis.com/v1beta/models/${m}:streamGenerateContent?alt=sse` : `https://firebasevertexai.googleapis.com/v1beta/projects/${CASA_IA.projeto}/models/${m}:streamGenerateContent?alt=sse`;
   const manda = async novo => { const s = minha ? null : await passe(novo); try { return await fetch(url, {method: 'POST', signal, headers: {'Content-Type': 'application/json', 'x-goog-api-key': minha || CASA_IA.chave, ...(s && {'X-Firebase-AppCheck': s})}, body: JSON.stringify({...corpo, generationConfig: g})}); } catch (e) { throw falha(e.name === 'AbortError' ? 'parou' : 'rede'); } };
   let r = await manda(); if (!minha && r.status === 401) r = await manda(true);
   if (!r.ok) {
     const t = await r.text().catch(() => '');
     if (/API_KEY_INVALID|API key not valid|API key expired/i.test(t)) throw falha('chave');
-    if (r.status === 400 && /think/i.test(t) && !semNivel.has(m)) { semNivel.add(m); return umModelo(m, corpo, forma, {signal, aoTexto}); }
-    if (r.status === 400 && /schema|response_?mime/i.test(t) && !semForma.has(m)) { semForma.add(m); return umModelo(m, corpo, forma, {signal, aoTexto}); }
+    if (r.status === 400 && /think/i.test(t) && !semNivel.has(m)) { semNivel.add(m); return umModelo(m, corpo, json, {signal, aoTexto}); }
     if (r.status === 429) { dormindo[m] = Date.now() + 6e4; throw falha('cheio'); }
     if (r.status === 401 || r.status === 403) throw falha('selo');
     dormindo[m] = Date.now() + 3e4; throw falha('erro');
@@ -57,7 +56,7 @@ async function umModelo(m, corpo, forma, {signal, aoTexto}) {
   return txt;
 }
 /* se o primeiro ficar calado, entra o próximo em paralelo, e vale quem começar a responder antes */
-function chamaIA(corpo, forma, {signal, aoTexto = () => {}, calado = 3000, prazo = 40000} = {}) {
+function chamaIA(corpo, json, {signal, aoTexto = () => {}, calado = 4500, prazo = 40000} = {}) {
   const acordados = MODELOS.filter(m => !(dormindo[m] > Date.now())), fila = acordados.length ? acordados : [...MODELOS];
   return new Promise((ok, no) => {
     const vivos = new Set(); let fim = false, dono = null, ultimo = falha('erro'), t1;
@@ -67,7 +66,7 @@ function chamaIA(corpo, forma, {signal, aoTexto = () => {}, calado = 3000, prazo
       clearTimeout(t1); if (fim || dono) return;
       const m = fila.shift(), c = new AbortController(); if (!m) { if (!vivos.size) acaba(no, ultimo); return; }
       vivos.add(c); if (fila.length) t1 = setTimeout(larga, calado);
-      umModelo(m, corpo, forma, {signal: c.signal, aoTexto: t => { if (fim || dono && dono !== c) return; if (!dono) { dono = c; clearTimeout(t1); vivos.forEach(o => o !== c && o.abort()); } aoTexto(t); }}).then(t => acaba(ok, t), e => {
+      umModelo(m, corpo, json, {signal: c.signal, aoTexto: t => { if (fim || dono && dono !== c) return; if (!dono) { dono = c; clearTimeout(t1); vivos.forEach(o => o !== c && o.abort()); } aoTexto(t); }}).then(t => acaba(ok, t), e => {
         vivos.delete(c); if (dono === c) dono = null;
         if (/^(chave|rede|selo)$/.test(e.code)) return acaba(no, e);
         if (e.code === 'cheio' || e.code !== 'parou' && ultimo.code !== 'cheio') ultimo = e;
@@ -86,10 +85,24 @@ function falaParcial(t) {
 }
 function leJson(t) { const s = t.replace(/^\s*```(?:json)?|```\s*$/g, ''); try { return JSON.parse(s); } catch {} const m = /\{[\s\S]*\}/.exec(s); try { return JSON.parse(m[0]); } catch {} const f = falaParcial(t); return f ? {fala: f, ordens: []} : null; }
 /* o que ela escreve passa a limpo: sem marcação, sem travessão, sem emoji */
-const passaLimpo = t => String(t || '').replace(/\*\*|__|`|^#+ /gm, '').replace(/\s*[—–]\s*/g, ', ').replace(/^\s*[-*•] /gm, '').replace(/[\p{Extended_Pictographic}\uFE0F]/gu, '').replace(/ {2,}/g, ' ').replace(/ ,/g, ',').replace(/\n{3,}/g, '\n\n').trim();
+const semMarca = t => String(t || '').replace(/\*\*|__|`|^#+ /gm, '').replace(/\s*[—–]\s*/g, ', ').replace(/^\s*[-*•] /gm, '').replace(/[\p{Extended_Pictographic}\uFE0F]/gu, '').replace(/ {2,}/g, ' ').replace(/ ,/g, ',').replace(/\n{3,}/g, '\n\n').trim();
+
+/* número por extenso vira algarismo: "oito quilômetros" é "8 km" */
+const POR_EXTENSO = {um: 1, uma: 1, dois: 2, duas: 2, tres: 3, quatro: 4, cinco: 5, seis: 6, sete: 7, oito: 8, nove: 9, dez: 10, onze: 11, doze: 12, treze: 13, catorze: 14, quatorze: 14, quinze: 15, dezesseis: 16, dezessete: 17, dezoito: 18, dezenove: 19, vinte: 20, trinta: 30, quarenta: 40, cinquenta: 50, sessenta: 60, setenta: 70, oitenta: 80, noventa: 90, cem: 100, cento: 100, duzentos: 200, trezentos: 300, quatrocentos: 400, quinhentos: 500, seiscentos: 600, oitocentos: 800};
+const N_EXT = 'um|uma|dois|duas|tr[êe]s|quatro|cinco|seis|sete|oito|nove|dez|onze|doze|treze|catorze|quatorze|quinze|dezesseis|dezessete|dezoito|dezenove|vinte|trinta|quarenta|cinquenta|sessenta|setenta|oitenta|noventa|cem|cento|duzentos|trezentos|quatrocentos|quinhentos|seiscentos|oitocentos', RE_EXT = new RegExp(`(^|[^\\p{L}])((?:${N_EXT})(?: e (?:${N_EXT}))*)(?= |[^\\p{L} ]|$)( (?:quil[ôo]metros?|km|minutos?|min|segundos?|metros?|horas?)(?![\\p{L}]))?`, 'giu');
+const valorDe = n => { const v = semAc(n).toLowerCase().split(' e ').map(x => POR_EXTENSO[x]); for (let i = 1; i < v.length; i++) if (!(v[i - 1] >= 20 && v[i] < (v[i - 1] >= 100 ? 100 : 10))) return null; return v.reduce((p, q) => p + q, 0); };
+const N_SEQ = `(?:${N_EXT})(?: e (?:${N_EXT}))*`, RE_VIRG = new RegExp(`(^|[^\\p{L}])(${N_SEQ}|\\d+) v[íi]rgula (${N_EXT}|\\d+)(?![\\p{L}])`, 'giu'), RE_CENTO = new RegExp(`(^|[^\\p{L}])(${N_SEQ}|\\d+) por cento(?![\\p{L}])`, 'giu');
+const algarismos = t => t.replace(RE_VIRG, (tudo, a, x, y) => { const p = /\d/.test(x) ? x : valorDe(x), q = /\d/.test(y) ? y : valorDe(y); return p == null || q == null ? tudo : `${a}${p},${q}`; })
+  .replace(RE_CENTO, (tudo, a, x) => { const p = /\d/.test(x) ? x : valorDe(x); return p == null ? tudo : `${a}${p}%`; })
+  .replace(RE_EXT, (tudo, a, n, u = '') => { const x = valorDe(n); return x == null || x < 11 && !u || x < 3 && !/^ (?:quil|km|min|seg|metr)/i.test(u) ? tudo : `${a}${x}${u}`; })
+  .replace(/(\d) quil[ôo]metros?/gi, '$1 km').replace(/\b(\d+) km e meio\b/gi, '$1,5 km');
+/* às vezes ela esquece os acentos de uma resposta inteira. as palavras de sempre voltam no lugar */
+const ACENTO = {nao: 'não', voce: 'você', voces: 'vocês', so: 'só', ja: 'já', ate: 'até', tambem: 'também', amanha: 'amanhã', sabado: 'sábado', terca: 'terça', proximo: 'próximo', proxima: 'próxima', longao: 'longão', longoes: 'longões', otimo: 'ótimo', otima: 'ótima', parabens: 'parabéns', esta: 'está', estao: 'estão', dai: 'daí', ai: 'aí', facil: 'fácil', dificil: 'difícil', negocio: 'negócio', ultima: 'última', ultimo: 'último', ultimas: 'últimas', voce: 'você', sera: 'será', da: 'da', musculo: 'músculo', forca: 'força', folego: 'fôlego', entao: 'então', manha: 'manhã', serio: 'sério', varios: 'vários', tres: 'três', mes: 'mês', rapido: 'rápido', maxima: 'máxima', maximo: 'máximo', minimo: 'mínimo', possivel: 'possível', numero: 'número', alem: 'além', atras: 'atrás', alguem: 'alguém', ninguem: 'ninguém', gracas: 'graças', cabeca: 'cabeça', comeco: 'começo', comecar: 'começar', forcar: 'forçar', forcando: 'forçando', lesao: 'lesão', recuperacao: 'recuperação', evolucao: 'evolução', agua: 'água', cafe: 'café', acucar: 'açúcar'};
+const poeAcento = t => /[à-ú]/i.test(t) ? t : t.replace(/\b(e|so|ja)'/g, (_, x) => ({e: 'é', so: 'só', ja: 'já'}[x])).replace(/\b[a-z]+\b/gi, w => { const v = ACENTO[w.toLowerCase()]; return v ? w[0] === w[0].toUpperCase() ? v[0].toUpperCase() + v.slice(1) : v : w; });
+const passaLimpo = t => algarismos(poeAcento(semMarca(t)));
 
 /* ---------- o que ela recebe ---------- */
-const DS = ['seg', 'ter', 'qua', 'qui', 'sex', 'sab', 'dom'], datad = d => `${d} (${DS[dsem(d)]})`;
+const datad = d => `${d} (${DS[dsem(d)]})`;
 const passoIA = p => p.x ? `${p.x}x(${p.de.map(passoIA).join(' + ')})` : `${p.nome} ${quanto(p)}${p.z && p.z !== 'livre' ? ` [${p.z}]` : ''}`;
 function linhaIA(d) {
   const x = pl.dias[d], f = E.feitos[d], fora = (E.cfg.fora || []).find(q => d >= q.de && d <= q.ate), base = x ? `${titulo(x)}${x.onde ? `, ${LUGAR_T[x.onde]}` : ''}: ${x.passos.map(passoIA).join(', ')}; ${num(x.km)} km, uns ${Math.round(tempoT(x.passos, pl.r) / 60)} min${x.orig ? `; no plano original era ${titulo(x.orig)}` : ''}` : 'folga';
@@ -103,56 +116,89 @@ function retratoIA() {
     `HOJE: ${datad(hoje)}, ${new Date().getHours()}h${p2(new Date().getMinutes())}. Dia aberto na tela: ${vista === 'hoje' ? datad(dia) : datad(hoje)}.`,
     `PROVA PRINCIPAL: ${a.nome}, ${datad(a.data)}, ${num(a.km)} km, faltam ${entre(hoje, a.data)} dias. ${pl.provas.filter(p => p.id !== a.id).map(p => `Antes: ${p.nome}, ${datad(p.data)}, ${num(p.km)} km${modoDa(p, a) === 'treino' ? ', como treino' : ''}.`).join(' ')} ${prazo(pl)}`,
     `DIAS DE CORRIDA: ${c.dias.map(d => DS[d]).join(', ')}; longão no ${DS[c.longo]}. Preferências: ${[g.fortes != null && `${g.fortes} treino(s) forte(s) por semana`, g.tipo && `gosta de ${g.tipo}`, g.teto && `longão até ${g.teto} km`, g.medida === 'min' && 'leve em minutos', c.ajuste && `volume ${c.ajuste > 0 ? 'acima' : 'abaixo'} do normal`].filter(Boolean).join(', ') || 'nenhuma'}.`,
-    r ? `RITMOS por km: leve ${pace(r.leve[0])} a ${pace(r.leve[1])}, firme ${pace(r.limiar)}, tiro ${pace(r.tiro)}, maratona ${pace(r.p42)}, meia ${pace(r.p21)}, 10 km ${pace(r.p10)}, 5 km ${pace(r.p5)}. Saem de ${num(c.marca.km)} km em ${relogioDe(c.marca.seg)}. Se a prova fosse hoje: 5 km ${relogioDe(r.t5)}, 10 km ${relogioDe(r.t10)}, 21 km ${relogioDe(r.t21)}, 42 km ${relogioDe(r.t42)}.` : 'RITMOS: ainda não tem tempo medido; o plano vai pelo esforço até o teste de 5 km ou a pessoa contar um tempo.',
-    `SEMANAS (número, começo, fase, km do plano, maior corrida, km feitos):\n${sem.map(({k, w}) => `${k + 1}. ${w.seg}, ${FASE_TXT[w.fase] || w.fase}, ${Math.round(w.km)} km, maior ${num(w.longo)} km${w.seg <= hoje ? `, feitos ${num(feitoNa(w))} km` : ''}${k === i ? ' <- esta' : ''}`).join('\n')}`,
+    r ? `RITMOS por km: leve ${pace(r.leve[0])} a ${pace(r.leve[1])}, firme ${pace(r.limiar)}, tiro ${pace(r.tiro)}, maratona ${pace(r.p42)}, meia ${pace(r.p21)}, 10 km ${pace(r.p10)}, 5 km ${pace(r.p5)}. Saem de ${num(c.marca.km)} km em ${relogioDe(c.marca.seg)}. Se a prova fosse hoje: 5 km ${relogioDe(r.t5)}, 10 km ${relogioDe(r.t10)}, 21 km ${relogioDe(r.t21)}, 42 km ${relogioDe(r.t42)}.` : 'RITMOS: ainda não tem tempo medido; o plano vai pelo esforço até o teste de 5 km ou ele contar um tempo.',
+    `CONTAS PRONTAS (feitas pelo app, estão certas):\n${fatosIA()}`,
+    `SEMANAS (número, começo, fase, km do plano, maior corrida, km feitos):\n${sem.map(({k, w}) => `${k + 1}. ${w.seg}, ${FASE_TXT[w.fase] || w.fase}, ${kmDaSemana(w)} km, maior ${num(w.longo)} km${w.seg <= hoje ? `, feitos ${num(feitoNa(w))} km` : ''}${k === i ? ' <- esta' : ''}`).join('\n')}`,
     `ÚLTIMOS 14 DIAS:\n${Array.from({length: 14}, (_, k) => mais(hoje, k - 14)).filter(d => d >= c.inicio && (pl.dias[d] || E.feitos[d])).map(linhaIA).join('\n') || 'nada ainda, o plano começou agora'}`,
     `HOJE E OS PRÓXIMOS 14 DIAS:\n${Array.from({length: 15}, (_, k) => mais(hoje, k)).filter(d => d <= ultimaProva().data).map(linhaIA).join('\n')}`,
     (c.fora || []).some(f => f.ate >= hoje) && `PAUSAS MARCADAS: ${c.fora.filter(f => f.ate >= hoje).map(f => `${f.de} a ${f.ate}, ${f.motivo}${f.corre ? ', só leve' : ''}`).join('; ')}.`,
-    notas.length && `O QUE A PESSOA PEDIU PRA LEMBRAR: ${notas.map(n => n.t).join('; ')}.`
+    notas.length && `O QUE ELE PEDIU PRA LEMBRAR: ${notas.map(n => n.t).join('; ')}.`
   ].filter(Boolean).join('\n\n');
 }
-const QUEM = `Você é o treinador de corrida dentro do app Linha 42, conversando com um corredor amador brasileiro pelo celular. O plano dele vem junto, com datas e números de verdade.
+const JEITO_IA = `Você é o treinador de corrida dentro do app Linha 42, conversando com um corredor amador brasileiro pelo celular. O plano dele vem junto, com datas e números de verdade.
 
 COMO FALA
-- Português do Brasil falado, direto, caloroso sem bajular. Trate por você. De 1 a 4 frases curtas; só passe disso se pedirem explicação.
-- Comece pela resposta. Use os números do plano dele (ritmo, km, dia) quando ajudarem. Nunca invente número, estudo, dado da pessoa, clima ou resultado. Se faltar dado, diga o que falta e pergunte uma coisa só.
-- Texto corrido, sem lista, sem título, sem markdown, sem emoji, sem travessão, sem exclamação. Ritmo é "5:40 por km". Diga "quinta" ou "hoje", nunca a data no formato AAAA-MM-DD.
-- Se a pessoa estiver errada, diga com jeito e proponha o que faria no lugar.
+- Português do Brasil falado, direto, caloroso sem bajular. Trate por você. De 1 a 4 frases curtas; só passe disso se ele pedir explicação.
+- Você não sabe se é homem ou mulher: fuja de palavra que marque isso ("cansada", "tranquilo", "inteira").
+- Comece pela resposta. Use os números do plano dele (ritmo, km, dia) quando ajudarem. Nunca invente número, estudo, dado dele, clima ou resultado. Se faltar dado, diga o que falta e pergunte uma coisa só.
+- Texto corrido, com todos os acentos, sem lista, sem título, sem markdown, sem emoji, sem travessão, sem exclamação. Número sempre em algarismo: "8,5 km", "52 min", "5:40 por km". Diga "quinta" ou "hoje", nunca a data no formato AAAA-MM-DD.
+- Pergunta sobre a semana, o andamento ou a prova se responde com as CONTAS PRONTAS. Não some, não estime, não troque uma semana pela outra. Elogio só com o porquê.
+- Medo ou dúvida: leve a sério, diga o que ele já fez e qual é o próximo passo pequeno. Não prometa que vai dar certo.
+- Meta de tempo: compare com o tempo que ele faria hoje e diga com clareza se cabe, se é ambiciosa ou se está longe, e o que faria ela caber.
+- Fale como gente, não como folheto: nada de "mantenha o foco", "mantenha a constância", "siga firme", "respeite os limites", "bom treino". Diga uma coisa concreta e pare.
+- Não termine toda resposta falando do treino de hoje. Só se tiver a ver.
+- Se ele estiver errado, diga com jeito e proponha o que faria no lugar.
 
 O QUE DEFENDE
 - A maior parte leve, no máximo dois treinos fortes por semana, nunca em dias seguidos. O longão cresce no máximo uns 10% por vez. Perto da prova, descanso.
+- A faixa de ritmo leve é dos leves e do longão. Tiro, subida e variado são pelo ritmo deles ou pelo esforço, nunca pela faixa leve.
+- Quando falta dia ou tempo, quem sai é o leve mais curto. O longão fica, menor se precisar.
+- Antes do longão: carboidrato que já conhece, umas 2 horas antes, ou algo pequeno se sair cedo. De uns 75 minutos pra cima, gel ou bala e água no caminho. Tudo testado em treino.
 - Dor que muda a passada, dor no peito, falta de ar fora do normal, tontura, desmaio ou febre: mandar parar e procurar médico, sem tentar encaixar treino. Você não é médico: não diagnostica, não indica remédio, não faz dieta pra emagrecer nem conta calorias.
-- Assunto fora de corrida, treino, prova, sono e comida de corredor: uma frase simpática e volta pro treino.
+- Assunto fora de corrida, treino, prova, sono e comida de corredor: uma frase simpática e volta pro treino.`;
+const QUEM = `${JEITO_IA}
 
 COMO MEXE NO PLANO
-- Quando a pessoa pede uma mudança, ou conta algo que muda o plano, você devolve ordens. Quem executa é o app, e ele mostra o resultado embaixo da sua fala. Então na fala diga o porquê ou o que importa, sem recontar cada detalhe e sem dizer "vou fazer" ou "confirma?".
-- "pediu" é true só quando ela pediu ou contou algo que muda o plano. Se a ideia é sua, mande as ordens com "pediu": false, que o app pergunta antes.
+- Quando ele pede uma mudança, ou conta algo que muda o plano, você devolve ordens. Quem executa é o app, e ele mostra embaixo da sua fala como o dia ficou. Então na fala diga em uma ou duas frases o porquê ou o cuidado que importa. Não reconte o treino, não diga o total da semana e não pergunte "confirma?".
+- Pedido claro se atende, na dose certa. Treino montado entra no lugar do que tinha no dia, então dia que já era forte pode virar outro forte. Se você faria diferente, atenda e diga em uma frase o que faria. Só não atenda com dor, febre ou exaustão.
+- "pediu" é true só quando ele pediu a mudança ou contou algo que muda o plano. Se ele perguntou ("dá pra correr?", "devo?", "vale a pena?"), a mudança é ideia sua: "pediu": false, e na fala proponha em vez de dizer que já mudou. O app pergunta antes.
 - Pergunta pura não leva ordem. Na dúvida entre duas leituras muito diferentes, pergunte e não mande ordem.
-- Não prometa o que não está em ordens. Use sempre data AAAA-MM-DD nas ordens, tirada da lista de dias.
-- "sugere" são até 3 frases curtas que a pessoa poderia mandar em seguida, na voz dela ("Troca o de sábado também"). Nada óbvio, nada repetido.
+- Só diga que mudou, montou ou guardou alguma coisa se a ordem estiver em "ordens". Use sempre data AAAA-MM-DD nas ordens, tirada da lista de dias.
+- "sugere" são até 3 frases curtas que ELE poderia mandar em seguida, na voz dele, sobre o assunto desta conversa. Cada uma é uma pergunta pra você ou um pedido de mudança, nunca um aviso ("vou fazer isso") nem uma pergunta sua pra ele.
 
 AS ORDENS (campo "faz" e o que ele usa)
 - ajustar: muda o treino de um dia. dia, e o que mudar: tipo, minutos, km, esforco (menos ou mais), vezes, metros, cada_min, cada_seg, descanso_min, onde. Serve também pra criar treino num dia de folga.
-- montar: treino do zero, em partes, quando ela pede algo específico ou diferente (pirâmide, fartlek, blocos no ritmo de prova). dia, nome curto (até 28 letras), porque (uma frase sobre pra que serve) e partes. Sempre com aquecimento leve no começo e solta no fim. Cada parte: nome, UMA medida (km, metros, minutos ou segundos), ritmo, e se repete: vezes, descanso_min, descanso_como. Respeite o tempo pedido somando tudo, e o tamanho das semanas dela: parte forte até uns 20% do volume da semana.
+- montar: treino do zero, em partes, quando ele pede algo específico ou diferente (pirâmide, fartlek, blocos no ritmo de prova). dia, nome curto (até 28 letras), porque (uma frase sobre pra que serve) e partes. Sempre com aquecimento leve no começo e solta no fim. Cada parte: nome, UMA medida (km, metros, minutos ou segundos), ritmo, e se repete: vezes, descanso_min, descanso_como. Respeite o tempo pedido somando tudo, e o tamanho das semanas dele: parte forte até uns 20% do volume da semana.
 - passar: leva o treino de um dia pra outro. dia, para. Se o outro dia tem treino, os dois trocam.
 - folga: sem correr naquele dia só. dia.
-- pausar: vários dias. dia, ate, corre (true se dá pra correr leve), motivo (viagem, dor, doença ou folga).
+- semana: mexe numa semana só, inteira. dia (qualquer dia dela), e o que ele disse: quantos (quantas corridas cabem), minutos (o máximo por corrida), esforco (menos, pra semana mais leve). O app escolhe o que sai e o que encurta, guardando o longão.
+- pausar: vários dias. dia, ate, corre (true se dá pra correr leve), motivo (viagem, dor, doença ou folga), onde (esteira, se lá só tem esteira).
 - voltar: a pausa acabou antes.
-- dias: dias fixos da semana em que ela corre. dias. longao: dia fixo do longão. dia_semana.
-- volume: mais ou menos km no plano inteiro. esforco.
+- dias: muda PRA SEMPRE os dias da semana em que ele corre. tira (os que saem), poe (os que entram), ou dias (a lista inteira, se ele deu a lista). Se é só uma semana, use semana.
+- longao: dia fixo do longão, pra sempre. dia_semana.
+- volume: mais ou menos km no plano INTEIRO, pra sempre. esforco. Se é só uma semana, use semana.
 - gosto: fortes (0, 1 ou 2 por semana), tipo preferido, km (teto do longão).
 - prova: põe prova no caminho. dia, km, nome, principal (true se passa a ser a prova principal). tirar_prova: dia.
-- correu: registra corrida feita. dia, km, segundos se ela disse o tempo. nao_correu: dia.
+- correu: registra corrida feita. dia, km, segundos se ele disse o tempo. nao_correu: dia.
 - tempo: resultado de prova ou treino forte, que acerta os ritmos. km, segundos.
 - lembrar: guarda algo que vale pra frente (horário, dor antiga, gosto, com quem corre). nota. esquecer: nota.
 - desfazer: volta a última mudança.`;
-const TXT = {type: 'STRING'}, INT = {type: 'INTEGER'}, NUM = {type: 'NUMBER'}, SIM = {type: 'BOOLEAN'}, UM = (...l) => ({type: 'STRING', enum: l});
-const RITMO_IA = ['leve', 'solto', 'maratona', 'meia', 'firme', '10k', '5k', 'tiro', 'livre'], TIPO_IA = ['leve', 'firme', 'tiro', 'subida', 'variado', 'progressivo', 'ritmo'];
-const FORMA = {type: 'OBJECT', required: ['fala', 'pediu', 'ordens'], propertyOrdering: ['fala', 'pediu', 'ordens', 'sugere'], properties: {fala: TXT, pediu: SIM, sugere: {type: 'ARRAY', items: TXT}, ordens: {type: 'ARRAY', items: {type: 'OBJECT', required: ['faz'], properties: {
-  faz: UM('ajustar', 'montar', 'passar', 'folga', 'pausar', 'voltar', 'dias', 'longao', 'volume', 'gosto', 'prova', 'tirar_prova', 'correu', 'nao_correu', 'tempo', 'lembrar', 'esquecer', 'desfazer'),
-  dia: TXT, para: TXT, ate: TXT, tipo: UM(...TIPO_IA), esforco: UM('menos', 'mais'), minutos: INT, km: NUM, vezes: INT, metros: INT, cada_min: NUM, cada_seg: INT, descanso_min: NUM, onde: UM('rua', 'esteira', 'pista', 'trilha'), nome: TXT, porque: TXT, corre: SIM, motivo: UM('viagem', 'dor', 'doença', 'folga'), dias: {type: 'ARRAY', items: UM(...DS)}, dia_semana: UM(...DS), fortes: INT, principal: SIM, segundos: INT, nota: TXT,
-  partes: {type: 'ARRAY', items: {type: 'OBJECT', required: ['nome', 'ritmo'], properties: {nome: TXT, vezes: INT, km: NUM, metros: INT, minutos: NUM, segundos: INT, ritmo: UM(...RITMO_IA), descanso_min: NUM, descanso_como: UM('trote', 'andando', 'parado')}}}
-}}}}};
+const TIPO_IA = ['leve', 'firme', 'tiro', 'subida', 'variado', 'progressivo', 'ritmo'];
+const EXEMPLOS_IA = `
+
+FORMATO
+Responda só com um JSON, nesta ordem: {"ordens": [...], "pediu": true ou false, "fala": "...", "sugere": [...]}. Primeiro as ordens, depois a fala, que tem que bater com elas. Sem mudança, "ordens": [].
+ritmo das partes: leve, solto, maratona, meia, firme, 10k, 5k, tiro ou livre (livre é pelo esforço, sem ritmo). tipo: leve, firme, tiro, subida, variado, progressivo ou ritmo. onde: rua, esteira, pista ou trilha. Dias da semana: seg, ter, qua, qui, sex, sab, dom.
+
+EXEMPLOS DE ORDENS
+{"faz":"ajustar","dia":"2027-03-02","minutos":30}
+{"faz":"ajustar","dia":"2027-03-02","tipo":"tiro","vezes":8,"metros":400}
+{"faz":"montar","dia":"2027-03-02","nome":"Pirâmide 1-2-3-2-1","porque":"Mexe com velocidade e fôlego no mesmo treino","partes":[{"nome":"Aquece","minutos":10,"ritmo":"leve"},{"nome":"Forte","minutos":1,"ritmo":"5k"},{"nome":"Trote","minutos":1,"ritmo":"solto"},{"nome":"Forte","minutos":2,"ritmo":"10k"},{"nome":"Trote","minutos":2,"ritmo":"solto"},{"nome":"Forte","minutos":3,"ritmo":"firme"},{"nome":"Trote","minutos":2,"ritmo":"solto"},{"nome":"Forte","minutos":2,"ritmo":"10k"},{"nome":"Trote","minutos":1,"ritmo":"solto"},{"nome":"Forte","minutos":1,"ritmo":"5k"},{"nome":"Solta","minutos":5,"ritmo":"solto"}]}
+{"faz":"montar","dia":"2027-03-04","nome":"Subida e tiro curto","porque":"Força na subida, soltura no plano","partes":[{"nome":"Aquece","km":2,"ritmo":"leve"},{"nome":"Sobe forte","vezes":6,"segundos":40,"ritmo":"livre","descanso_min":1.5,"descanso_como":"andando"},{"nome":"Tiro","vezes":4,"metros":200,"ritmo":"tiro","descanso_min":1,"descanso_como":"trote"},{"nome":"Solta","km":1,"ritmo":"solto"}]}
+{"faz":"passar","dia":"2027-03-02","para":"2027-03-03"}
+{"faz":"folga","dia":"2027-03-02"}
+{"faz":"semana","dia":"2027-03-01","quantos":2,"minutos":45}
+{"faz":"semana","dia":"2027-03-01","esforco":"menos"}
+{"faz":"pausar","dia":"2027-03-10","ate":"2027-03-20","corre":false,"motivo":"viagem"}
+{"faz":"dias","tira":["qua"]}
+{"faz":"dias","dias":["seg","qua","sex","dom"]}
+{"faz":"longao","dia_semana":"sab"}
+{"faz":"volume","esforco":"menos"}
+{"faz":"gosto","fortes":1,"tipo":"subida"}
+{"faz":"prova","dia":"2027-07-04","km":21,"nome":"Meia de São Paulo","principal":false}
+{"faz":"correu","dia":"2027-03-02","km":8,"segundos":3000}
+{"faz":"tempo","km":10,"segundos":3120}
+{"faz":"lembrar","nota":"Corre com a irmã no sábado"}`;
 
 /* ---------- as ordens dela viram ordens do motor. o que não faz sentido cai aqui ---------- */
 const n1 = (v, a, b) => typeof v === 'number' && Number.isFinite(v) && v >= a && v <= b ? v : null;
@@ -173,6 +219,13 @@ function livreDaIA(o, d) {
   const m = encolhe(l, y => forteKm(y, pl.r) <= teto && montaLivre(y, pl.r).km <= maior * 1.15);
   return {livre: m, cortou: JSON.stringify(m) !== JSON.stringify(l)};
 }
+/* uma semana inteira mais curta ou com menos dias. sai o leve mais curto primeiro; o longão é o último a sair */
+function semanaDaIA(o, d) {
+  const w = pl.semanas.find(w => d >= w.seg && d <= w.dom); if (!w) return [];
+  const peso = x => x.tipo === 'longo' ? 3e3 : ehForte(x) ? 2e3 : x.km, l = w.ses.filter(x => !x.foi && !x.perdeu && x.tipo !== 'prova' && x.data >= hoje && !E.feitos[x.data]), n = n1(o.quantos, 0, 7), min = n1(o.minutos, 15, 240), fica = n == null ? l : [...l].sort((a, b) => peso(b) - peso(a)).slice(0, Math.round(n)), r = l.filter(x => !fica.includes(x)).map(x => ({t: 'folga', l: [x.data]}));
+  for (const x of fica) { const agoraM = Math.round(tempoT(x.passos, pl.r) / 60); if (min && agoraM > min + 3) r.push({t: 'aj', d: x.data, a: {min: Math.round(min)}}); else if (o.esforco === 'menos') r.push({t: 'aj', d: x.data, a: ehForte(x) && x.tipo !== 'longo' ? {jeito: 'leve'} : {forca: -1}}); else if (o.esforco === 'mais') r.push({t: 'aj', d: x.data, a: {forca: 1}}); }
+  return r;
+}
 /* devolve {ordens, lembra, esquece, nota} */
 function ordensDaIA(l) {
   const r = {ordens: [], lembra: [], esquece: [], notas: []}, fim = ultimaProva().data, bom = (d, de = hoje) => ehData(d) && d >= de && d <= fim ? d : null;
@@ -187,10 +240,11 @@ function ordensDaIA(l) {
     } else if (o.faz === 'montar' && d) { const v = livreDaIA(o, d); if (v) { p({t: 'aj', d, a: {livre: v.livre}}); if (v.cortou) r.notas.push('Encurtei o que ela montou pra caber no seu volume de hoje.'); } }
     else if (o.faz === 'passar' && d && bom(o.para) && o.para !== d) p({t: 'move', de: d, para: o.para});
     else if (o.faz === 'folga' && d) p({t: 'folga', l: [d]});
-    else if (o.faz === 'pausar' && d) { const ate = bom(o.ate, d) || d; p({t: 'viagem', de: d, ate, corre: !!o.corre, viagem: o.motivo === 'viagem'}); }
+    else if (o.faz === 'pausar' && d) { const ate = bom(o.ate, d) || d; p({t: 'viagem', de: d, ate, corre: !!o.corre, viagem: o.motivo === 'viagem', ...(o.corre && /^(esteira|pista|trilha)$/.test(o.onde || '') && {onde: o.onde})}); }
     else if (o.faz === 'voltar') p({t: 'voltei'});
-    else if (o.faz === 'dias') { const ds = [...new Set((o.dias || []).map(x => DS.indexOf(x)).filter(x => x >= 0))].sort(); if (ds.length > 2) p({t: 'dias', l: ds}); }
-    else if (o.faz === 'longao' && DS.includes(o.dia_semana)) p({t: 'longo', d: DS.indexOf(o.dia_semana)});
+    else if (o.faz === 'semana' && d) r.ordens.push(...semanaDaIA(o, d));
+    else if (o.faz === 'dias') { const nd = l1 => (Array.isArray(l1) ? l1 : l1 ? [l1] : []).map(x => DS.indexOf(semAc(x).slice(0, 3))).filter(x => x >= 0), sai = nd(o.tira), entra = nd(o.poe), lista = nd([o.dias, o.dias_semana, o.dia_semana].find(Array.isArray)), ds = [...new Set(sai.length || entra.length ? [...E.cfg.dias, ...entra].filter(x => !sai.includes(x)) : lista)].sort(), lg = DS.indexOf(semAc(o.longao || '').slice(0, 3)); if (ds.length > 2 && ds.join() !== E.cfg.dias.join()) p({t: 'dias', l: ds}); if (lg >= 0 && lg !== E.cfg.longo) p({t: 'longo', d: lg}); }
+    else if (o.faz === 'longao' && DS.indexOf(semAc(o.dia_semana || '').slice(0, 3)) >= 0) p({t: 'longo', d: DS.indexOf(semAc(o.dia_semana).slice(0, 3))});
     else if (o.faz === 'volume' && o.esforco) p({t: 'ajuste', n: o.esforco === 'mais' ? 1 : -1});
     else if (o.faz === 'gosto') { const g = {}; if (n1(o.fortes, 0, 2) != null) g.fortes = Math.round(o.fortes); if (/^(tiro|firme|subida|variado)$/.test(o.tipo || '')) g.tipo = o.tipo; if (n1(o.km, 8, 36)) g.teto = Math.round(o.km); if (Object.keys(g).length) p({t: 'gosto', ...g}); }
     else if (o.faz === 'prova' && ehData(o.dia) && o.dia > hoje && entre(hoje, o.dia) < 800) { const km = n1(o.km, 1, 100); p({t: o.principal ? 'troca' : 'prova', l: [o.dia], km: km && (Math.abs(km - 42) < .5 ? 42.195 : Math.abs(km - 21) < .5 ? 21.0975 : km), ...(o.nome && {nome: curtinho(o.nome, 40)})}); }
@@ -202,7 +256,8 @@ function ordensDaIA(l) {
     else if (o.faz === 'esquecer' && o.nota) r.esquece.push(curtinho(o.nota, 120));
     else if (o.faz === 'desfazer') p({t: 'desfaz'});
   }
-  return r;
+  /* folga e mudança de dia pro mesmo treino: vale a folga, e o motor já procura outro lugar pra ele */
+  const fg = r.ordens.filter(q => q.t === 'folga').flatMap(q => q.l); r.ordens = r.ordens.filter(q => q.t !== 'move' || !fg.includes(q.de)); return r;
 }
 /* o que ela guarda sobre a pessoa fica só no aparelho, à vista e com botão de tirar */
 function anotaIA({lembra, esquece}) {
@@ -212,24 +267,40 @@ function anotaIA({lembra, esquece}) {
 }
 
 /* ---------- os três jeitos de usar ---------- */
-const corpoIA = (sistema, contents, o = {}) => ({systemInstruction: {parts: [{text: sistema}]}, contents, generationConfig: {temperature: .55, maxOutputTokens: 1400, ...o}});
+const corpoIA = (sistema, contents, o = {}) => ({systemInstruction: {parts: [{text: sistema}]}, contents, generationConfig: {temperature: .4, maxOutputTokens: 1400, ...o}});
+/* número que não está nos fatos é inventado. num recado, ele não vai pra tela; numa mudança, a frase cai e fica o cartão, que é a conta do app */
+const numerosDe = t => (algarismos(String(t)).match(/\d+(?:[.,:h]\d+)?/g) || []).flatMap(x => { const y = x.replace('.', ','); return [y.replace(/^0+(?=\d)/, '')]; });
+const soComFato = (t, base) => { const b = new Set(numerosDe(base)); return numerosDe(t).every(x => b.has(x)); };
+const frases = t => t.match(/[^.?!]+(?:[.,]\d[^.?!]*)*[.?!]*\s*/g) || [t];
 /* 1. a conversa. devolve {fala, pediu, ordens, sugere, ...} */
-async function treinador(txt, papo, {signal, aoTexto} = {}) {
-  const antes = papo.slice(-8).map(m => ({role: m.q === 'eu' ? 'user' : 'model', parts: [{text: m.q === 'eu' ? m.t : JSON.stringify({fala: m.t, pediu: false, ordens: []})}]}));
+const PEDE_TREINO = /\b(monta|monte|cria|crie|inventa|bola|prepara|piramide|fartlek|escadinha|treino (?:diferente|novo|especial|maluco)|blocos?)\b/, MANDOU = /\b(troca|passa|muda|tira|poe|coloca|bota|monta|cria|inventa|encurta|diminui|aumenta|cancela|adia|antecipa|faz|refaz|ajusta|deixa|marca|anota|lembra|esquece|quero|prefiro)\b/;
+async function treinador(txt, papo, {signal, aoTexto, conta} = {}) {
+  const s = semAc(txt), pergunta = /\?\s*$/.test(txt), soPergunta = pergunta && !MANDOU.test(s), querTreino = PEDE_TREINO.test(s) && !soPergunta;
+  const antes = papo.slice(-8).map(m => ({role: m.q === 'eu' ? 'user' : 'model', parts: [{text: m.q === 'eu' ? m.t : JSON.stringify({ordens: m.o || [], pediu: !!m.o, fala: m.t})}]}));
   while (antes.length && antes[0].role !== 'user') antes.shift();
-  const t = await chamaIA(corpoIA(QUEM, [...antes, {role: 'user', parts: [{text: `${retratoIA()}\n\n---\nMENSAGEM DA PESSOA: ${txt}`}]}]), FORMA, {signal, aoTexto: x => aoTexto?.(passaLimpo(falaParcial(x)))}), j = leJson(t); if (!j) throw falha('erro');
-  const o = ordensDaIA(j.ordens); return {fala: passaLimpo(j.fala), pediu: j.pediu !== false, sugere: (Array.isArray(j.sugere) ? j.sugere : []).map(x => curtinho(x, 60)).filter(Boolean).slice(0, 3), ...o};
+  const extra = [conta && `CONTA QUE O APP FEZ PRA ESTA PERGUNTA (está certa: use, com as suas palavras, sem contradizer): ${conta}`, querTreino && 'ELE PEDIU UM TREINO MONTADO: a resposta tem que trazer a ordem montar, com as partes. Se acha pesado, monte mais leve.'].filter(Boolean), retrato = retratoIA();
+  const pede = (mais1 = '') => chamaIA(corpoIA(QUEM + EXEMPLOS_IA, [...antes, {role: 'user', parts: [{text: `${[retrato, ...extra].join('\n\n')}\n\n---\nMENSAGEM: ${txt}${mais1}`}]}]), true, {signal, aoTexto: x => aoTexto?.(passaLimpo(falaParcial(x)))});
+  let j = leJson(await pede()); if (!j) throw falha('erro'); let o = ordensDaIA(j.ordens);
+  /* disse que mexeu e não mandou ordem que preste: pede de novo, uma vez */
+  const nada = () => !o.ordens.length && !o.lembra.length && !o.esquece.length, disse = () => /\b(montei|ajustei|troquei|passei|mudei|coloquei|deixei|encurtei|cortei|movi|marquei|adicionei|guardei|anotei)\b/i.test(j.fala || '');
+  if (nada() && (querTreino || disse() && !soPergunta)) { const k = leJson(await pede('\n\n(Na resposta de antes faltaram as ordens, ou elas vieram incompletas. Mande de novo, com as ordens completas.)').catch(e => { if (e.code === 'parou') throw e; return ''; })); if (k) { const o2 = ordensDaIA(k.ordens); if (o2.ordens.length || o2.lembra.length) { j = k; o = o2; } else if (!disse()) j = k; } }
+  let fala = maiuscula(passaLimpo(j.fala) || ' ').trim().replace(/([\p{L}\d%])$/u, '$1.');
+  if (nada() && disse() && !soPergunta) fala = 'Não consegui montar essa mudança. Me diz o dia e o que você quer, em uma frase?';
+  if (o.ordens.length) { const ds = [...new Set(o.ordens.flatMap(q => [q.d, q.de, q.para, q.ate, ...(q.l || [])]).filter(ehData))], base = [txt, conta, JSON.stringify(j.ordens).replace(/-/g, ' '), ...ds.map(d => `${linhaIA(d)} ${dt(d).getDate()}`)].join(' '); const boas = frases(fala).filter(f => soComFato(f, base)).join('').trim(); fala = boas; }
+  return {fala, pediu: j.pediu !== false && !soPergunta, sugere: (Array.isArray(j.sugere) ? j.sugere : []).map(x => maiuscula(curtinho(x, 60) || ' ').trim()).filter(x => x && !/^(quer|quero saber|prefere|precisa|como foi|vou|alguma dica)\b/i.test(x)).slice(0, 3), brutas: (Array.isArray(j.ordens) ? j.ordens : []).slice(0, 6), ...o};
 }
-/* 2. um recado curto: o de hoje, e o que ela achou da corrida que acabou de entrar */
-async function recadoIA(pedido, {signal} = {}) {
-  const t = await chamaIA(corpoIA(QUEM + '\n\nAGORA NÃO É CONVERSA: escreva só o recado pedido, como texto puro, sem JSON, sem aspas.', [{role: 'user', parts: [{text: `${retratoIA()}\n\n---\n${pedido}`}]}], {maxOutputTokens: 260}), null, {signal, prazo: 20000});
-  const s = passaLimpo(/^\s*\{/.test(t) ? falaParcial(t) : t).replace(/^["“]|["”]$/g, ''); if (!s || s.length > 420) throw falha('erro'); return s;
+/* 2. um recado curto: o de hoje, e o que ela achou da corrida que acabou de entrar. número que não está nos fatos é inventado, e aí o recado não vai pra tela */
+async function recadoIA(materia, pedido, {signal} = {}) {
+  const pede = extra => chamaIA(corpoIA(`${JEITO_IA}\n\nAGORA NÃO É CONVERSA. Escreva só o recado pedido, em texto puro, sem JSON e sem aspas, falando com ele. Use só o que está nos FATOS: nenhum número, dia ou acontecimento que não esteja lá. Não diga como ele está se sentindo, a não ser que ele tenha contado.`, [{role: 'user', parts: [{text: `FATOS\n${materia}\n\nPEDIDO\n${pedido}${extra}`}]}], {maxOutputTokens: 400}), false, {signal, prazo: 20000});
+  for (const extra of ['', ' Da outra vez veio número ou ritmo que não está nos fatos, ou texto comprido demais. Escreva mais simples.']) {
+    const t = await pede(extra), s = maiuscula(passaLimpo(/^\s*\{/.test(t) ? falaParcial(t) : t).replace(/^["“]|["”]$/g, '').replace(/\n+/g, ' ')); if (s.length > 20 && s.length < 330 && /[.?]$/.test(s) && soComFato(s, materia)) return s;
+  }
+  throw falha('erro');
 }
 /* 3. o começo: a pessoa conta a corrida dela do jeito que quiser, e ela separa o que serve pro plano */
-const FORMA_C = {type: 'OBJECT', properties: {prova_km: NUM, prova_data: TXT, prova_nome: TXT, prova_cidade: TXT, km_por_semana: NUM, maior_corrida_km: NUM, dias: {type: 'ARRAY', items: UM(...DS)}, vezes_por_semana: INT, longao: UM(...DS), tempo_km: NUM, tempo_segundos: INT, nao_corre: SIM, outras: {type: 'ARRAY', items: {type: 'OBJECT', properties: {km: NUM, data: TXT, nome: TXT}}}, viagens: {type: 'ARRAY', items: {type: 'OBJECT', properties: {de: TXT, ate: TXT, corre: SIM}}}, notas: {type: 'ARRAY', items: TXT}}};
 async function comecoIA(txt, {signal} = {}) {
   const lista = PROVAS.filter(p => p.data > mais(hoje, 6)).map(p => `${p.nome}, ${p.cidade}, ${p.data}, ${p.kms.map(num).join(' ou ')} km`).join('\n');
-  const t = await chamaIA(corpoIA(`Você separa, do texto de um corredor, os dados pra montar o plano dele. Hoje é ${datad(hoje)}. Preencha só o que a pessoa disse ou o que sai direto do que ela disse; o que ela não disse, deixe fora. Nunca chute. Datas em AAAA-MM-DD, sempre no futuro para provas e viagens. dias usa seg, ter, qua, qui, sex, sab, dom, e só os dias em que ela corre. Se ela disse quantas vezes e não quais dias, use vezes_por_semana. nao_corre é true se ela ainda não corre. tempo_km e tempo_segundos são um resultado recente (55 minutos nos 10 km: 10 e 3300). notas guarda o que mais importa pro treinador (lesão, horário, gosto), em frases curtas. Provas conhecidas:\n${lista}`, [{role: 'user', parts: [{text: txt}]}], {temperature: .1, maxOutputTokens: 700}), FORMA_C, {signal, prazo: 15000});
+  const t = await chamaIA(corpoIA(`Você separa, do texto de um corredor, os dados pra montar o plano dele. Hoje é ${datad(hoje)}. Preencha só o que a pessoa disse ou o que sai direto do que ela disse; o que ela não disse, deixe fora. Nunca chute. Datas em AAAA-MM-DD, sempre no futuro para provas e viagens. dias usa seg, ter, qua, qui, sex, sab, dom, e só os dias em que ela corre. Se ela disse quantas vezes e não quais dias, use vezes_por_semana. nao_corre é true se ela ainda não corre. tempo_km e tempo_segundos são um resultado recente (55 minutos nos 10 km: 10 e 3300). notas guarda o que mais importa pro treinador (lesão, horário, gosto), em frases curtas.\n\nResponda só com um JSON, só com os campos que ela disse, tipo: {"prova_km":42,"prova_data":"2027-09-19","prova_nome":"...","km_por_semana":24,"maior_corrida_km":9,"dias":["ter","qui","dom"],"vezes_por_semana":4,"longao":"dom","tempo_km":10,"tempo_segundos":3300,"nao_corre":false,"outras":[{"km":21,"data":"2027-07-04","nome":"..."}],"viagens":[{"de":"2027-03-10","ate":"2027-03-20","corre":false}],"notas":["..."]}\n\nProvas conhecidas:\n${lista}`, [{role: 'user', parts: [{text: txt}]}], {temperature: .1, maxOutputTokens: 700}), true, {signal, prazo: 15000});
   return leJson(t);
 }
 /* o que dizer quando não dá */

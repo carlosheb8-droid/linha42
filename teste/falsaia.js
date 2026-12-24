@@ -8,7 +8,7 @@ module.exports = async (p, S = {}) => {
     const q = r.request(); if (q.method() === 'OPTIONS') return r.fulfill({status: 204, headers: cors});
     if (/\/models\?/.test(q.url())) return r.fulfill({status: S.chaveRuim ? 400 : 200, headers: cors, body: S.chaveRuim ? '{"error":{"message":"API key not valid"}}' : '{"models":[]}'});
     if (S.rede) return r.abort();
-    const b = q.postDataJSON(); if (!b.contents) console.log('SEM CONTENTS', q.method(), q.url(), String(q.postData()).slice(0, 400)); const m = /models\/([\w.-]+):/.exec(q.url())[1], h = await q.allHeaders(), pergunta = b.contents[b.contents.length - 1].parts[0].text, txt = pergunta.split('MENSAGEM DA PESSOA: ')[1] || pergunta;
+    const b = q.postDataJSON(); if (!b.contents) console.log('SEM CONTENTS', q.method(), q.url(), String(q.postData()).slice(0, 400)); const m = /models\/([\w.-]+):/.exec(q.url())[1], h = await q.allHeaders(), pergunta = b.contents[b.contents.length - 1].parts[0].text, txt = pergunta.split('\nMENSAGEM: ')[1] || pergunta;
     S.pedidos.push({m, b, h, txt, url: q.url(), sistema: b.systemInstruction.parts[0].text, retrato: pergunta, forma: !!b.generationConfig.responseSchema});
     let o = typeof S.responde === 'function' ? await S.responde(txt, {m, b, recado: /RECADO DE HOJE|A CORRIDA QUE ENTROU/.test(pergunta), comeco: /separa, do texto/.test(b.systemInstruction.parts[0].text)}) : S.responde;
     if (o?.status) return r.fulfill({status: o.status, headers: cors, body: o.corpo || '{"error":{"message":"x"}}'});

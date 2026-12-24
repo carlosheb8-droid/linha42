@@ -3,10 +3,10 @@ const RECADO = 'linha42-recado';
 /* um pedido por assunto por vez. deu errado, a tela segue como estava, sem aviso: isto é um extra */
 const pedindoR = {}, recados = () => le(RECADO, {}), poeRecado = (k, t) => { const r = recados(); r[k] = {t, d: hoje}; for (const x in r) if (entre(r[x].d, hoje) > 20) delete r[x]; grava(RECADO, r); };
 let falhasR = 0;
-function pedeRecadoIA(k, pedido, pronto) {
+function pedeRecadoIA(k, materia, pedido, pronto) {
   if (recados()[k]) return pronto(recados()[k].t); if (pedindoR[k]) return pedindoR[k].push(pronto); if (!temIA() || falhasR > 2) return pronto('');
   pedindoR[k] = [pronto]; const fim = t => { const l = pedindoR[k]; delete pedindoR[k]; l.forEach(f => f(t)); };
-  recadoIA(pedido).then(t => { poeRecado(k, t); fim(t); }, () => { falhasR++; fim(''); });
+  recadoIA(materia, pedido).then(t => { poeRecado(k, t); fim(t); }, () => { falhasR++; fim(''); });
 }
 /* ---------- o recado de hoje: um por dia, refeito quando o treino muda ou quando a corrida entra ---------- */
 /* com a corrida de hoje feita, o recado é o que ele achou dela */
@@ -20,12 +20,12 @@ function pedeRecado() {
   if (!$('#recado .vem') || $('#folha').open || $('#chegada').open) return; const k = chaveHoje(), f = E.feitos[hoje], x = pl.dias[hoje];
   if (f?.km) return pedeCorrida(hoje, () => { const e = $('#recado'); if (e) e.outerHTML = gruda(recadoH()); });
   if (Object.entries(recados()).filter(([c, r]) => r.d === hoje && c.startsWith(hoje)).length > 4) return $('#recado').remove();
-  pedeRecadoIA(k, `RECADO DE HOJE: escreva pro corredor, em no máximo 2 frases curtas e 200 letras no total. ${x && !x.foi && !x.perdeu && !f ? 'Diga o que mais importa no treino de hoje, cruzando com o que ele fez nos últimos dias e com o que vem nos próximos.' : 'Hoje não tem corrida: diga pra que serve esta folga olhando o treino que passou e o que vem.'} Use um fato concreto do plano dele (um dia, um treino, um ritmo). Não repita o nome, a distância e o ritmo do treino de hoje, que já estão na tela, logo acima. Não cumprimente.`, t => { if (chaveHoje() !== k) return; const e = $('#recado'); if (!e) return; if (t) e.outerHTML = gruda(recadoH()); else e.remove(); });
+  pedeRecadoIA(k, materiaHoje(), `RECADO DE HOJE: no máximo 2 frases curtas, 180 letras ao todo. ${x && !x.foi && !x.perdeu && !f ? 'Escolha o ponto que mais importa no treino de hoje e ligue com o que ele fez antes ou com o que vem depois.' : 'Hoje não tem corrida: diga pra que serve esta folga, olhando o que passou e o que vem.'} O nome, a distância e o ritmo do treino de hoje já estão na tela, logo acima: não repita. Não fale em minutos por km. Não cumprimente.`, t => { if (chaveHoje() !== k) return; const e = $('#recado'); if (!e) return; if (t) e.outerHTML = gruda(recadoH()); else e.remove(); });
 }
 /* ---------- o que ela achou da corrida que acabou de entrar ---------- */
 const chaveCorrida = d => `c${d}|${E.feitos[d]?.km}|${E.feitos[d]?.seg || 0}`;
 let esperaA = 0;
-const pedeCorrida = (d, pronto) => pedeRecadoIA(chaveCorrida(d), `A CORRIDA QUE ENTROU: ${linhaIA(d)}. Diga, em no máximo 2 frases curtas e 200 letras, o que você achou dela e o que ela muda no que vem. Compare com o que o plano pedia ou com o que ele vinha fazendo, usando um número dele. Se ela saiu igual ao plano, diga o que isso constrói. Sem parabéns vazio.`, pronto);
+const pedeCorrida = (d, pronto) => pedeRecadoIA(chaveCorrida(d), materiaCorrida(d), 'A CORRIDA QUE ENTROU: em no máximo 2 frases curtas, 200 letras ao todo, diga o que achou dela e o que isso muda no que vem. Compare com o que o plano pedia ou com as parecidas, usando um número dos fatos. Se saiu igual ao plano, diga o que isso constrói. Se ele correu mais rápido do que a faixa leve num dia leve, diga isso com jeito. Sem parabéns vazio.', pronto);
 function achouH(d) { const t = recados()[chaveCorrida(d)]?.t; return `<div class="achou" id="achou" ${t || temIA() && falhasR < 3 ? '' : 'hidden'}><b>Treinador</b>${t ? `<p>${esc(t)}</p>` : '<p class="vem" aria-label="Lendo a sua corrida"><i></i><i></i></p>'}</div>`; }
 function pedeAchou(d) {
   clearTimeout(esperaA); if (!$('#achou .vem')) return;

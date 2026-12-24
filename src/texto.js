@@ -203,7 +203,7 @@ function ordem(c, cx) {
       else if (tipo && !(tipo === 'leve' && tem(/\bpra (?:ficar )?leve\b/) && !hojeDito) && (hojeDito || min || a.km || tem(/\b(quero|faz|fazer|troc\w*|coloc\w*|bota|prefiro|vou|pode ser|manda|bora|da pra|so|me da|me de|monta|gera|treino de)\b/))) { a.jeito = (m = /\b(?:troc\w*|mud\w*|em vez d\w*) .*?\b(?:por|pra)\b(.*)/.exec(c)) ? TIPOS.find(([, r]) => r.test(m[1]))?.[0] || tipo : tipo; }
       if (tem(/\bcurto\b/) && !a.min && !a.km && !a.forca) a.min = 30;
     }
-    if (tem(/\besteira\b/)) a.onde = 'esteira'; else if (tem(/\bpista\b/)) a.onde = 'pista'; else if (tem(/\b(?:trilha|areia|praia|terra)\b/) && !V_VIAJA.test(c)) a.onde = 'trilha'; else if (tem(/\bna rua\b/)) a.onde = 'rua';
+    if (tem(/\b(?:nao (?:gosto|curto|suporto|aguento|tenho|tem)|odeio|detesto)\b/)); else if (tem(/\besteira\b/)) a.onde = 'esteira'; else if (tem(/\bpista\b/)) a.onde = 'pista'; else if (tem(/\b(?:trilha|areia|praia|terra)\b/) && !V_VIAJA.test(c)) a.onde = 'trilha'; else if (tem(/\bna rua\b/)) a.onde = 'rua';
     if ((m = /\b(?:descanso|recuperacao|intervalo|pausa)(?: \w+){0,2} (\d(?:[.,]\d)?) ?min\b/.exec(c))) { a.desc = +m[1].replace(',', '.'); delete a.min; } else if (tem(/\bmais descanso\b|\bdescansar mais\b/)) a.maisDesc = 1; else if (tem(/\bmenos descanso\b/)) a.maisDesc = -1;
     if ((m = /\baquec\w*(?: \w+){0,2} (\d(?:[.,]\d)?) km\b/.exec(c))) { a.aq = +m[1].replace(',', '.'); delete a.km; }
     if (Object.keys(a).length) { const x = pl?.dias[D]; if (pl && !x && !a.jeito && (a.km || a.min)) return {t: 'extra', d: D, km: a.km || 0, min: a.min}; return {t: 'aj', d: D, a}; }

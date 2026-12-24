@@ -25,7 +25,7 @@ function ouve(campo, pronto) {
 
 /* ---------- a folha da conversa ---------- */
 const lePapo = () => PP ??= le(PAPO, []).filter(m => m && typeof m.t === 'string' && ehData(m.d) && entre(m.d, hoje) < 6).slice(-30);
-const guardaPapo = () => grava(PAPO, PP.filter(m => m.t && !m.solta).slice(-30).map(m => ({q: m.q, t: m.t, d: m.d})));
+const guardaPapo = () => grava(PAPO, PP.filter(m => m.t && !m.solta).slice(-30).map(m => ({q: m.q, t: m.t, d: m.d, ...(m.o && {o: m.o})})));
 const ENVIA = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 19.500V5M5.500 11L12 4.500l6.500 6.500"/></svg>', PARA_I = '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="7" y="7" width="10" height="10" rx="1.500"/></svg>', PENSA = '<div class="pensa" role="status" aria-label="Pensando"><i></i><i></i><i></i><i></i></div>';
 /* o que faz sentido dizer agora, olhando o dia e o plano */
 function sugestoes() {
@@ -64,8 +64,8 @@ const contexto = () => ({hoje, cfg: E.cfg, pl, dia: vista === 'hoje' && dia >= h
 /* saúde nunca espera a IA. frase curta que as regras entendem, também não. pergunta, pedido de treino diferente ou conversa comprida vão pra ela */
 function caminhoDe(t, ordens, toque) {
   if (ordens.some(o => o.t === 'alarme' || o.t === 'mal')) return 'regra';
-  if (!temIA()) return 'regra'; if (!ordens.length) return 'ia'; if (toque) return ordens.every(o => o.t === 'perg' || o.t === 'fala') ? 'ia' : 'regra';
-  if (/\?/.test(t) || ordens.every(o => o.t === 'perg' || o.t === 'fala') || /^(por ?qu|como|qual|quanto|quando|sera|devo|posso|vale|o que|e se)\b/.test(semAc(t).trim())) return 'ia';
+  if (!temIA()) return 'regra'; if (!ordens.length) return 'ia'; if (toque) return ordens.every(o => /^(perg|fala|meta)$/.test(o.t)) ? 'ia' : 'regra';
+  if (/\?/.test(t) || ordens.every(o => /^(perg|fala|meta)$/.test(o.t)) || /^(por ?qu|como|qual|quanto|quando|sera|devo|posso|vale|o que|e se)\b/.test(semAc(t).trim())) return 'ia';
   if (/\b(monta|cria|inventa|faz um|diferente|piramide|blocos?|mistura|combina|surpreende|sugere|ideia|me ajuda|acha)\w*/.test(semAc(t))) return 'ia';
   return t.trim().split(/\s+/).length > 9 ? 'ia' : 'regra';
 }
@@ -73,7 +73,9 @@ function manda(txt, toque) {
   if (indoIA) { indoIA.abort(); return; }
   const c = $('#f-t'), t = String(txt ?? c.value).trim(); if (!t) return c.focus(); c.value = ''; cresceT();
   solta(); const antes = PP.filter(m => m.t && !m.solta).slice(-10); poe({q: 'eu', t}); guardaPapo();
-  const ordens = leFrase(t, contexto());
+  const lemb = /^(?:lembr[ae]|anot[ae]|guard[ae]|grava|n[ãa]o esquece)(?: a[ií])?(?: de)?(?: que|:)\s+(.{4,})$/i.exec(t);
+  if (lemb && !temIA()) { anotaIA({lembra: [curtinho(maiuscula(lemb[1]), 120)], esquece: []}); poe({q: 'ele', t: 'Guardado.'}); return guardaPapo(); }
+  const ordens = lemb ? [] : leFrase(t, contexto());
   return caminhoDe(t, ordens, toque) === 'ia' ? pelaIA(t, ordens, antes) : pelaRegra(t, ordens);
 }
 /* a mudança que ficou esperando o sim perde a vez quando a conversa segue */
@@ -86,10 +88,12 @@ function pelaRegra(t, ordens, nota = '') {
 async function pelaIA(t, ordens, antes) {
   const c = indoIA = new AbortController(), m = poe({q: 'ele', t: '', pensa: 1}); botaoManda();
   try {
-    const r = await treinador(t, antes, {signal: c.signal, aoTexto: x => { if (x && x !== m.t) { m.t = x; refaz(m); } }});
-    if (c.signal.aborted) return; indoIA = null; m.pensa = 0; m.t = r.fala || m.t; m.sugere = r.sugere; anotaIA(r);
+    /* o que o app já sabe calcular sobre a pergunta vai junto, pra ela não chutar */
+    const conta = contaDe(t, ordens);
+    const r = await treinador(t, antes, {signal: c.signal, conta, aoTexto: x => { if (x && x !== m.t) { m.t = x; refaz(m); } }});
+    if (c.signal.aborted) return; indoIA = null; m.pensa = 0; m.t = r.fala; m.sugere = r.sugere; if (r.brutas.length && (r.ordens.length || r.lembra.length)) m.o = r.brutas; anotaIA(r);
     const nota = [...r.notas, ...r.lembra.map(x => `Guardei: ${x}.`)].join(' '); if (nota) m.nota = nota;
-    if (r.ordens.length) { M = {txt: t, ordens: r.ordens, esc: {}, m, pediu: r.pediu}; resolve(); } else refaz(m);
+    if (r.ordens.length) { M = {txt: t, ordens: r.ordens, esc: {}, m, pediu: r.pediu, regra: !r.fala}; resolve(); } else refaz(m);
   } catch (e) {
     if (e.code === 'parou') { if (!$('#papo')) { PP.splice(PP.indexOf(m), 1); return guardaPapo(); } m.pensa = 0; m.t ||= 'Parei.'; m.solta = 1; }
     else if (ordens.length && !ordens.every(o => o.t === 'fala')) { indoIA = null; m.pensa = 0; m.t = ''; m.nota = `${(FALHA_IA[e.code] || FALHA_IA.erro).split('. ')[0]}. Respondi pelas regras do app.`; M = {txt: t, ordens, esc: {}, m, regra: true}; resolve(); return; }

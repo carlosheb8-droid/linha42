@@ -1,5 +1,5 @@
 /* inicio.js: liga tudo */
-const VISTAS = {abre: vAbre, dono: vDono, quiz: vQuiz, hoje: vHoje, viagem: vViagem, caminho: vCaminho, relogio: vRelogio, feito: vFeito}, SUB = /^(relogio|feito|quiz)$/;
+const VISTAS = {abre: vAbre, dono: vDono, quiz: vQuiz, hoje: vHoje, viagem: vViagem, caminho: vCaminho, relogio: vRelogio, feito: vFeito, prova: vProva, forca: vForca}, SUB = /^(relogio|feito|quiz|prova|forca)$/;
 let convite = null, cresceu = false;
 const podeInstalar = () => !instalado && (ios || !!convite);
 function pinta() {
@@ -15,6 +15,7 @@ function pinta() {
     ligaDedo(el);
   }
   if (vista !== 'relogio') $('.semana [aria-current]')?.scrollIntoView?.({block: 'nearest'});
+  depoisDePintar();
 }
 function vai(v) {
   $('#aviso').textContent = '';
@@ -26,7 +27,7 @@ function vai(v) {
 }
 /* quem põe na tela de início no meio do passo a passo volta no mesmo lugar */
 function vaiNoLink() { if (!E.cfg) return; if (vista === 'relogio' && ios && !instalado) history.replaceState(null, '', '#c=' + paraLink(noLink()) + '&ir=' + (R.marca || 'relogio')); else if (/&ir=/.test(location.hash)) salva(); }
-addEventListener('popstate', () => { if (!SUB.test(vista)) return; if (E.cfg) salva(); vai(E.cfg ? 'caminho' : 'abre'); });
+addEventListener('popstate', () => { if (!SUB.test(vista)) return; if (E.cfg) salva(); if (E.cfg && PAGS.test(vista)) return voltaPag(); vai(E.cfg ? 'caminho' : 'abre'); });
 /* tela aberta por muito tempo, ou de um dia pro outro */
 function acorda() {
   if (document.hidden) return;
@@ -40,6 +41,7 @@ const muda = () => { calcula(); salva(); pinta(); marcaEnvio(); };
 
 let veioNoLink = null;
 const ACOES = {
+  ...ACOES_NOVAS,
   meu: () => { Object.assign(E, veioNoLink); dia = hoje; calcula(); salva(); vai('hoje'); },
   mudar: b => { const x = b.dataset.t || ''; folhaMudar(x, !!x && !/ $/.test(x)); },
   ouve: () => ouve($('#f-t') || $('#c-t'), () => $('#f-t') ? manda() : leComeco()),
@@ -130,7 +132,7 @@ document.addEventListener('input', e => {
 /* fechou e já abriu outra: o aviso de fechar chega atrasado e não pode mexer na nova */
 $('#folha').addEventListener('close', () => { if ($('#folha').open) return; calaVoz(); indoIA?.abort(); indoIA = null; M = null; T = null; J = null; $('#folha').innerHTML = ''; if (vista === 'hoje' && dia === hoje) pedeRecado(); });
 $('#chegada').addEventListener('close', () => { C = null; });
-addEventListener('resize', () => { if (/^(hoje|viagem)$/.test(vista) && !/INPUT|TEXTAREA/.test(document.activeElement?.tagName)) pinta(); if (vista === 'caminho') { const T = trilhoDe(pl); mostraLinha($('#linha'), T, optLinha()); } });
+addEventListener('resize', () => { if (/^(hoje|viagem|prova)$/.test(vista) && !/INPUT|TEXTAREA/.test(document.activeElement?.tagName)) pinta(); if (vista === 'caminho') { const T = trilhoDe(pl); mostraLinha($('#linha'), T, optLinha()); } });
 for (const e of ['focus', 'pageshow', 'online']) addEventListener(e, acorda);
 document.addEventListener('visibilitychange', acorda);
 setInterval(acorda, 6e4);

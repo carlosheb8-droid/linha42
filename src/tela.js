@@ -43,7 +43,7 @@ function limpaAjuste(a) {
   if (L && Array.isArray(L.partes) && L.partes.length) o.livre = {nome: String(L.nome || 'Treino montado').slice(0, 40), porque: String(L.porque || '').slice(0, 200), partes: L.partes.slice(0, 10).map(p => ({nome: String(p?.nome || 'Corre').slice(0, 24), q: med(p?.q), z: z(p?.z), ...(+p?.x > 1 && {x: Math.round(nr(p.x, 2, 60, 2)), d: {nome: String(p.d?.nome || 'Trote').slice(0, 24), q: med(p.d?.q)}})}))};
   return o;
 }
-function limpaFeitos(f) { const o = {}; for (const d in f || {}) if (ehData(d) && f[d]) o[d] = f[d].nao ? {nao: true} : {km: nr(f[d].km, 0, 120, 0), ...(+f[d].seg && {seg: +f[d].seg}), ...(f[d].rel && {rel: true}), ...(+f[d].m >= 0 && {m: nr(f[d].m, 0, 400, 0)})}; return o; }
+function limpaFeitos(f) { const o = {}; for (const d in f || {}) if (ehData(d) && f[d]) o[d] = f[d].nao ? {nao: true} : {km: nr(f[d].km, 0, 120, 0), ...(+f[d].seg && {seg: +f[d].seg}), ...(f[d].rel && {rel: true}), ...(+f[d].m >= 0 && {m: nr(f[d].m, 0, 400, 0)}), ...(/^(facil|medida|sofrido)$/.test(f[d].sente) && {sente: f[d].sente}), ...(typeof f[d].nota === 'string' && f[d].nota.trim() && {nota: f[d].nota.trim().slice(0, 140)})}; return o; }
 const limpaLinha = l => l && typeof l.q === 'string' && l.q.length < 40 && Math.abs(+l.fim) < 3000 && Math.abs(+l.de) < 3000 && +l.de < +l.fim ? {q: l.q, fim: +l.fim, de: +l.de} : null;
 const calcula = () => { pl = roda(E, hoje); assenta(); };
 

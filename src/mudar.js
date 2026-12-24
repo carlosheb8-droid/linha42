@@ -103,7 +103,7 @@ function aplica(ordens, cx, esc = {}) {
       mexe(o.l.length === 1 && o.l[0] === hoje);
     } else if (o.t === 'viagem') {
       const corre = o.corre ?? (o.viagem ? esc.corre : false) ?? false; if (o.corre === undefined && o.viagem) r.perguntas.push({campo: 'corre', txt: 'Dá pra correr lá?', ops: [[false, 'Não'], [true, 'Sim, leve']], val: corre});
-      c.fora.push({de: o.de, ate: o.ate, motivo: o.viagem ? 'viagem' : 'pausa', ...(corre && {corre: true})}); mexe();
+      c.fora.push({de: o.de, ate: o.ate, motivo: o.viagem ? 'viagem' : 'pausa', ...(corre && {corre: true})}); if (corre && o.onde) { c.ajustes = {...c.ajustes}; for (let d = o.de; d <= o.ate; d = mais(d, 1)) if (pl.dias[d] && c.dias.includes(dsem(d))) c.ajustes[d] = {...c.ajustes[d], onde: o.onde}; } mexe();
     } else if (o.t === 'voltei') { const y = mais(hoje, -1), antes = c.fora.length; c.fora = c.fora.filter(x => x.de < hoje).map(x => x.ate >= hoje ? {...x, ate: y} : x); const mudou = antes !== c.fora.length || cfg.fora?.some(x => x.de < hoje && x.ate >= hoje); r.falas.push(mudou ? 'Boa. O plano retoma daqui, por baixo.' : 'Boa. Não tinha pausa marcada, então segue igual.'); if (mudou) mexe(); }
     else if (o.t === 'mal') {
       if (o.q === 'dorzinha') { r.falas.push('Dor que não muda a passada dá pra levar: cinco dias só de leve. Se piorar correndo, para.'); c.fora.push({de: hoje, ate: mais(hoje, 4), motivo: 'pausa', corre: true}); mexe(); continue; }

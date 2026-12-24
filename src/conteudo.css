@@ -1,0 +1,147 @@
+/* conteudo.css: como fazer, a página da prova, força e o que já foi corrido */
+
+/* a dobra: uma linha de lista que abre */
+.dobras{border-top:1px solid var(--fio)}
+.dobra{border-bottom:1px solid var(--fio)}
+.papel>.dobras+.linhas{margin-top:0;border-top:0}
+.dobra summary{display:flex;align-items:center;gap:12px;min-height:58px;padding:12px 0;cursor:pointer;list-style:none;touch-action:manipulation}
+.dobra summary::-webkit-details-marker{display:none}
+.dobra summary::after{content:"";flex:none;width:10px;height:10px;margin:-6px 3px 0 auto;border:solid #000;border-width:0 2.4px 2.4px 0;transform:rotate(45deg)}
+.dobra[open] summary::after{transform:rotate(225deg);margin-top:6px}
+.dobra summary b{display:block;font-weight:620}
+.dobra summary small{display:block;font-size:15px;color:var(--mudo);line-height:1.3}
+.dobra[open][data-dobra=sair] summary small{display:none}
+.dobra-c{padding:4px 0 24px}
+.dobra-c>*+*{margin-top:14px}
+@media(prefers-reduced-motion:no-preference){.dobra summary::after{transition:transform .2s}}
+
+/* como fazer e antes de sair */
+.papel>h2+.jeito{margin-top:12px}
+.jeito li:last-child{padding-bottom:0}
+.quatro-f{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}
+.quatro-f button{padding:0 4px}
+.tres-f{display:grid;grid-template-columns:repeat(3,auto);gap:6px}
+.tres-f button{padding:0 6px}
+.prato b{font-weight:680}
+
+/* como foi */
+.foi p:first-child{font-weight:680;font-size:18px;margin-bottom:10px}
+.foi .resp{margin-top:12px}
+.foi textarea{min-height:50px;margin-top:12px;padding:13px 16px;border-radius:16px;font-size:17px;font-weight:450;line-height:1.35;overflow:hidden}
+
+/* páginas de dentro */
+.pag{padding-top:max(54px,calc(env(safe-area-inset-top) + 36px))}
+.pag .sub{margin-top:10px;font-size:18px;line-height:1.35;text-wrap:pretty}
+.pag h1{overflow-wrap:break-word}
+.cena-p{margin:18px calc(var(--lado)*-1) 0}
+.cena-p svg{display:block}
+
+/* prova */
+.alvo .feito strong{font-weight:680}
+.alvo output{font-stretch:125%;font-weight:720;font-size:30px;min-width:112px;letter-spacing:-.02em}
+.alvo p{margin-top:10px}
+.alvo b{font-weight:680}
+.passagem{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}
+.passagem th,.passagem td{vertical-align:top;text-align:right;padding:9px 0 9px 10px;font-weight:450}
+.passagem thead th{font-size:15px;color:var(--mudo);padding:0 0 2px 14px;font-weight:450;white-space:nowrap}
+.passagem thead th:first-child{width:99%}
+.passagem .rit{font-weight:450;color:var(--mudo)}
+.passagem tbody th,.passagem .gel td:first-child,.passagem .nt td{position:relative;text-align:left;padding-left:38px;font-weight:680;font-size:18px;white-space:nowrap}
+.passagem tbody td{font-weight:620;white-space:nowrap;line-height:1.42;font-size:18px}
+.passagem tbody th::before,.passagem .gel td:first-child::before,.passagem .nt td::before{content:"";position:absolute;left:8px;top:-1px;bottom:-1px;width:7px;background:#000}
+.passagem tbody tr:first-child th::before{top:18px}
+.passagem .fim th::before{bottom:auto;height:20px}
+.passagem tbody th::after{content:"";position:absolute;left:0;top:10px;width:23px;height:23px;border-radius:50%;background:#fff;box-shadow:inset 0 0 0 5px #000}
+.passagem .fim th::after{background:var(--sol);width:27px;height:27px;left:-2px;top:8px}
+.passagem .gel td{padding-block:3px;font-size:16px;font-weight:450;color:var(--mudo);line-height:1.4}
+.passagem .gel td:first-child{font-weight:450;font-size:16px}
+.passagem .gel td:first-child::after{content:"";position:absolute;left:3px;top:12px;width:17px;height:5px;background:#000}
+.passagem .nt td{padding-block:0 9px;font-size:16px;font-weight:450;color:var(--mudo);line-height:1.36;white-space:normal;text-wrap:pretty}
+.so-voz{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+.passos .fim::after{background:var(--sol)}
+.manha li{padding-left:92px}
+.manha li::before{left:71px}
+.manha li::after{left:68px}
+.manha li.f::after{left:68px}
+.manha i{position:absolute;left:0;top:0;width:58px;text-align:right;font-style:normal;font-weight:620;font-size:18px;font-variant-numeric:tabular-nums}
+.mala li{border-bottom:1px solid var(--fio)}
+.mala li:last-child{border:0}
+.mala button{display:flex;align-items:center;gap:14px;width:100%;min-height:50px;padding:8px 0;text-align:left;line-height:1.3}
+.mala i{flex:none;display:grid;place-items:center;width:26px;height:26px;border-radius:7px;box-shadow:inset 0 0 0 2.5px #000}
+.mala i svg{width:15px;height:15px;fill:none;stroke:#fff;stroke-width:2.6;stroke-linecap:round;stroke-linejoin:round;opacity:0}
+.mala [aria-checked=true] i{background:#000}
+.mala [aria-checked=true] i svg{opacity:1}
+.mala [aria-checked=true] span{color:var(--mudo)}
+
+/* o boneco: traço grosso de placa, com um fio da cor do fundo onde uma parte passa na frente da outra */
+.boneco{display:block;width:100%;height:auto;overflow:visible}
+.corpo-b path{fill:none;stroke:#000;stroke-linecap:round;stroke-linejoin:round}
+.corpo-b .b-tr{stroke-width:15}
+.corpo-b .b-pe{stroke-width:10}
+.corpo-b .b-mao{stroke-width:8}
+.corpo-b .b-fio{stroke:var(--celeste);stroke-linecap:butt;stroke-width:13.6}
+.corpo-b .b-mao.b-fio{stroke-width:11.6}
+.em-volta path{fill:#fff}
+.antes-b{opacity:.24}
+.antes-b .b-fio{display:none}
+.placa{display:block;overflow:hidden;border-radius:16px;background:var(--celeste)}
+.mini-b{flex:none;width:56px;border-radius:14px}
+
+/* força */
+.pag .semana{margin-top:20px}
+.dias-f{display:grid;grid-template-columns:repeat(7,1fr);margin:0 -10px;min-height:40px;padding-bottom:14px}
+.dias-f span{display:grid;place-items:center}
+.bala{display:grid;place-items:center;width:28px;height:28px;border-radius:50%;background:#000;color:#fff;font-style:normal;font-weight:720;font-size:16px;line-height:1}
+.bala.vaga{background:#fff;color:#000;box-shadow:inset 0 0 0 3.5px #000}
+.exerc li{display:grid;grid-template-columns:132px 1fr;gap:12px 16px;align-items:start;padding:18px 0;border-top:1px solid var(--fio)}
+.exerc li:last-child{border-bottom:1px solid var(--fio)}
+.exerc h3{font-stretch:112%;font-weight:700;font-size:19px;line-height:1.15;letter-spacing:-.01em}
+.exerc p{font-size:16px;line-height:1.36;margin-top:6px}
+.exerc .qt{font-weight:620;margin-top:2px;font-variant-numeric:tabular-nums}
+.exerc .erro-f{grid-column:1/-1;margin-top:-4px}
+.exerc .mudo b{font-weight:620;color:#000}
+
+/* um exercício por vez */
+#execucao{width:100%;max-width:520px;height:100dvh;max-height:none;margin:0 auto;border:0;background:var(--celeste);color:#000;overflow:hidden auto;overscroll-behavior:contain}
+#execucao::backdrop{background:var(--celeste)}
+.tf{min-height:100%;display:flex;flex-direction:column;background:#fff}
+.tf-cima{background:var(--celeste);padding:max(10px,env(safe-area-inset-top)) var(--lado) 0;overflow:hidden}
+.tf-topo{display:flex;align-items:center;gap:12px}
+.tf-topo .fecha{margin:0 0 0 -13px}
+.tf-som{min-height:44px;font-weight:600;font-size:15px;flex:none;min-width:64px;text-align:right}
+.tf-linha{position:relative;flex:1;display:flex;justify-content:space-between;align-items:center}
+.tf-linha::before{content:"";position:absolute;left:4px;right:4px;height:5px;background:#000}
+.tf-linha i{position:relative;width:13px;height:13px;border-radius:50%;background:#fff;box-shadow:inset 0 0 0 3px #000}
+.tf-linha .ja{background:#000}
+.tf-linha .agora{width:22px;height:22px;box-shadow:inset 0 0 0 5px #000}
+.tf-palco{margin-top:clamp(4px,1.6svh,16px)}
+.tf-palco .boneco{width:auto;height:clamp(126px,calc(60.5svh - 199px),340px);margin:0 auto}
+.tf-meio{padding:clamp(12px,2.4svh,22px) var(--lado) 12px}
+.tf-v{font-weight:560;min-height:1.42em}
+.tf-meio h2{font-size:clamp(24px,7.4vw,32px);line-height:1.06;margin-top:2px}
+.tf-meio h2+p{margin-top:10px;font-size:18px}
+.tf-n{display:block;font-stretch:125%;font-weight:740;font-size:clamp(72px,min(30vw,16svh),128px);line-height:1;letter-spacing:-.04em;font-variant-numeric:tabular-nums;margin:clamp(2px,1.2svh,12px) 0 0 -5px}
+.tf-d{line-height:1.38;margin-top:clamp(2px,1svh,10px);text-wrap:pretty}
+.tf-d b{font-weight:680}
+.descansa .tf-n{color:var(--mudo)}
+.tf .dupla .cheio{margin-top:0}
+.tf .dupla button{padding:0 10px}
+.tf .ch-pe{position:sticky;bottom:0;background:#fff}
+
+/* o que já foi corrido */
+.tres-p{grid-template-columns:repeat(3,auto)}
+.tres-p dd{font-stretch:112%;font-weight:720;font-size:24px;letter-spacing:-.02em}
+.barras-d{touch-action:pan-y;user-select:none;-webkit-user-select:none}
+.barras-d svg{display:block;overflow:visible}
+.barras-d .pe-d{fill:var(--celeste)}
+.barras-d .fe-d{fill:#000}
+.barras-d path{stroke:#000;stroke-width:6;fill:none}
+.barras-d text{font-size:14px;text-anchor:middle;font-variant-numeric:tabular-nums;font-weight:500;fill:#000}
+.barras-d .d{fill:var(--mudo)}
+.barras-d .sel text{font-weight:740;fill:#000}
+.papel>.leg-d{margin-top:8px}
+.corridas .q{flex:none;width:58px;font-variant-numeric:tabular-nums}
+.corridas .fim{color:#000;font-weight:680}
+.nota-d{overflow-wrap:anywhere}
+.vazio-d{margin-bottom:-6px}
+@media(max-width:340px){.alvo output{min-width:88px;font-size:26px}.passagem th,.passagem td{padding-left:6px}.passagem thead th{padding-left:10px;font-size:14px}.passagem tbody th,.passagem .gel td:first-child,.passagem .nt td{padding-left:35px}.passagem tbody th,.passagem tbody td{font-size:17px}.passagem .gel td,.passagem .gel td:first-child,.passagem .nt td{font-size:15.5px}.exerc li{grid-template-columns:104px 1fr;gap:12px}.manha li{padding-left:80px}.manha li::before{left:61px}.manha li::after,.manha li.f::after{left:58px}.manha i{width:50px;font-size:17px}}
