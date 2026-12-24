@@ -142,7 +142,7 @@ function folhaApaga() { abreFolha(`<div class="f-corpo">${topoFolha('Apagar tudo
 /* ---------- como foi feito ---------- */
 const topoSimples = t => `<button class="volta" data-v="caminho" aria-label="Voltar">${VOLTA}</button><header class="campo quiz passo-topo" style="padding-top:max(54px,calc(env(safe-area-inset-top) + 36px))"><h1>${t}</h1></header>`;
 function vFeito() {
-  return topoSimples('Quem fez foi o Claude') + `<section class="papel"><p>Um amigo pediu, pelo celular, um plano de corrida que mudasse junto com a semana. O Claude escreveu o app inteiro: a conta dos treinos, as telas, a ligação com o relógio e os testes.</p>
+  return topoSimples('Quem fez foi o Claude') + `<section class="papel"><p>O Claude escreveu o app inteiro: a conta dos treinos, as telas, a ligação com o relógio e os testes.</p>
   <h2>A conta</h2><p>Os ritmos saem das fórmulas de Daniels e Gilbert, a partir de um tempo seu. O treino forte sai de uma biblioteca de 21 clássicos, e o tamanho de cada um vem do seu volume. O longão cresce no máximo 10% por vez, e o app avisa quando o prazo não dá pra isso. Uma semana em cada quatro é leve. A maratona ganha três semanas de descanso.</p>
   <h2>A conferência</h2><p>@@CONFERE@@</p>
   <h2>O treinador</h2><p>Pedido curto, tipo “só tenho 30 minutos”, o app resolve aqui no aparelho, na hora, com regras que o Claude escreveu. O resto vai pro Gemini, a IA do Google, junto com o seu plano. Ela conversa e propõe, mas quem mexe nos treinos é a conta do app, que não deixa passar exagero. Você sempre vê o que mudou, e tudo tem volta.</p>

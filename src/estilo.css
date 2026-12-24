@@ -206,7 +206,7 @@ h2{font-size:23px;line-height:1.12;letter-spacing:-.015em}
 #folha{width:100%;max-width:520px;height:calc(100dvh - 34px - env(safe-area-inset-top,0px));max-height:none;margin:auto auto 0;border:0;border-radius:24px 24px 0 0;background:#fff;color:#000;overflow:hidden}
 #folha::backdrop{background:rgba(0,20,40,.45)}
 #folha[open]{display:flex;flex-direction:column}
-@media(prefers-reduced-motion:no-preference){#folha[open]{animation:sobe .28s cubic-bezier(.2,.8,.2,1)}@keyframes sobe{from{transform:translateY(40%);opacity:.4}}}
+@media(prefers-reduced-motion:no-preference){#folha[open]{animation:sobe .28s cubic-bezier(.2,.8,.2,1)}@keyframes sobe{from{transform:translateY(40%)}}}
 .f-corpo{flex:1;overflow-y:auto;overscroll-behavior:contain;padding:22px var(--lado) calc(28px + var(--pe))}
 .f-corpo>*+*{margin-top:16px}
 .f-topo{display:flex;align-items:center;justify-content:space-between;gap:12px}
