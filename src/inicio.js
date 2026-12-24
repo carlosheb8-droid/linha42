@@ -1,5 +1,5 @@
 /* inicio.js: liga tudo */
-const VISTAS = {abre: vAbre, quiz: vQuiz, hoje: vHoje, caminho: vCaminho, relogio: vRelogio, feito: vFeito}, SUB = /^(relogio|feito|quiz)$/;
+const VISTAS = {abre: vAbre, dono: vDono, quiz: vQuiz, hoje: vHoje, caminho: vCaminho, relogio: vRelogio, feito: vFeito}, SUB = /^(relogio|feito|quiz)$/;
 let convite = null, cresceu = false;
 const podeInstalar = () => !instalado && (ios || !!convite);
 function pinta() {
@@ -35,7 +35,9 @@ function acorda() {
 function pintaRelogio() { if (vista !== 'relogio' && vista !== 'hoje' || $('#folha').open || /INPUT|TEXTAREA/.test(document.activeElement?.tagName)) return; pinta(); }
 const muda = () => { calcula(); salva(); pinta(); marcaEnvio(); };
 
+let veioNoLink = null;
 const ACOES = {
+  meu: () => { Object.assign(E, veioNoLink); dia = hoje; calcula(); salva(); vai('hoje'); },
   mudar: b => folhaMudar(b.dataset.t || '', !!b.dataset.t),
   ex: b => { $('#f-t').value = b.dataset.t; entende(); },
   esc: b => { M.esc[b.dataset.c] = b.dataset.c === 'prova' ? +b.dataset.x : JSON.parse(b.dataset.x); entende(); },
@@ -124,11 +126,15 @@ addEventListener('beforeinstallprompt', e => { e.preventDefault(); convite = e; 
 
 /* ---------- abre ---------- */
 (() => {
-  const g = le(CASA, null), m = /[#&]c=([\w-]+)/.exec(location.hash), l = m && doLink(m[1]), c = l && limpaCfg(l.c), ir = /&ir=(\w+)/.exec(location.hash)?.[1];
-  if (g?.cfg && limpaCfg(g.cfg)) { Object.assign(E, g); E.cfg.fora ??= []; E.cfg.trocas ??= []; E.cfg.extra ??= {}; }
-  else if (c) { E.cfg = c; E.feitos = limpaFeitos(l.f); }
   /* no iPhone o manifesto faria o ícone abrir sem o plano que está no endereço */
   if (!ios) document.head.insertAdjacentHTML('beforeend', '<link rel="manifest" href="app.webmanifest">');
+  const g = le(CASA, null), m = /[#&]c=([\w-]+)/.exec(location.hash), l = m && doLink(m[1]), c = l && limpaCfg(l.c), ir = /&ir=(\w+)/.exec(location.hash)?.[1];
+  if (g?.cfg && limpaCfg(g.cfg)) { Object.assign(E, g); E.cfg.fora ??= []; E.cfg.trocas ??= []; E.cfg.extra ??= {}; }
+  else if (c) {
+    /* aberto no navegador, o plano do endereço pode ser de quem mandou o link: pergunta antes */
+    if (!instalado) { history.replaceState(null, '', location.pathname); pl = agora(c, limpaFeitos(l.f), hoje); veioNoLink = {cfg: c, feitos: limpaFeitos(l.f)}; return vai('dono'); }
+    E.cfg = c; E.feitos = limpaFeitos(l.f);
+  }
   if (!E.cfg) return vai('abre');
   calcula(); salva();
   if (!g?.cfg && c && ir && instalado) { vista = 'caminho'; if (MARCAS[ir]) { R.marca = ir; R.passo = 0; guardaR(); } vai('relogio'); } else vai('hoje');

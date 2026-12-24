@@ -13,6 +13,10 @@ function vAbre() {
   return `<section class="campo abre"><p class="marca">${GLIFO}Linha 42</p><h1>Do primeiro km até Buenos Aires</h1><p class="lead">Um plano de corrida que se refaz inteiro quando a sua semana muda.</p>
   <div class="demo"><p class="diz" id="diz"></p><div class="trilho" id="demo"></div></div><button class="cheio largo" data-v="quiz">Montar meu plano</button><p class="rodape">Leva um minuto. Sem cadastro e sem pagar nada.</p></section>`;
 }
+function vDono() {
+  const a = pl.alvo, n = Math.ceil(entre(hoje, a.data) / 7);
+  return `<section class="campo abre"><p class="marca">${GLIFO}Linha 42</p><h1>Este link já traz um plano</h1><p class="lead">${n > 0 ? `${n} semanas até ${esc(ate(a))}` : esc(a.nome)}, ${veioNoLink.cfg.dias.length} dias por semana. É o seu?</p><div style="margin-top:auto"><button class="cheio largo" data-a="meu">É o meu, continuar</button><button class="texto meio" data-v="abre">Não, quero montar o meu</button></div></section>`;
+}
 /* a demonstração usa o motor de verdade, com um corredor de exemplo */
 async function demo() {
   const el = $('#demo'), diz = $('#diz'), BA = PROVAS.filter(p => p.data > mais(hoje, 120)).pop();
