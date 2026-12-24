@@ -31,6 +31,8 @@ function geisDoTreino(x) {
 const antesD = d => vivoEm(mais(d, -1)) && (ehForte(pl.dias[mais(d, -1)]) || pl.dias[mais(d, -1)].tipo === 'longo') ? pl.dias[mais(d, -1)] : null;
 const depoisD = d => pesaD(mais(d, 1)) ? pl.dias[mais(d, 1)] : null;
 const naProva = p => /^Maratona de Buenos Aires$/.test(p.nome) ? 'em Buenos Aires' : `${/^\d/.test(p.nome) ? 'nos' : 'na'} ${esc(p.nome)}`, praProva = p => `${/^\d/.test(p.nome) ? 'pros' : 'pra'} ${esc(p.nome)}`, cadaUm = km => km === 1 ? 'Cada km' : `Cada ${dizM(km)}`;
+/* a tela pode estar num dia que não é hoje: aí ontem é o dia anterior */
+const ontemFoi = (d, a) => `${d === hoje ? 'Ontem' : 'No dia anterior'} ${d > hoje ? 'tem' : 'foi'} ${oTreino(a)}`, amanhaTem = (d, z) => `${d === hoje ? 'Amanhã' : 'No dia seguinte'} ${d < hoje ? 'tinha' : 'tem'} ${oTreino(z)}`;
 const oTreino = x => x.tipo === 'prova' ? `a ${esc(x.nome)}`.replace(/^a (\d|21K)/, 'os $1') : esc(minusc(titulo(x))).replace(/ × /g, '\u00a0×\u00a0');
 
 const comArtigo = x => (/longo|teste/.test(x.tipo) ? 'o ' : '') + oTreino(x);
@@ -41,7 +43,7 @@ const ultimoIgual = (tipo, ate) => Object.keys(E.feitos).filter(d => d < ate && 
 function daUltima(x) {
   const d = ultimoIgual(x.tipo, x.data), s = d && E.feitos[d].sente, r = pl.r, k = familiaT(x.tipo); if (!s || s === 'medida' || entre(d, x.data) > 28) return '';
   const q = `${DIAS[dsem(d)]}, dia ${dt(d).getDate()},`;
-  if (s === 'sofrido') return k === 'leve' ? `O leve de ${q} foi sofrido. ${r ? `Hoje fica em ${ritmoLido(r.leve[1], x)}` : 'Hoje vai mais devagar'}, mesmo que pareça lento.` : k === 'longo' ? `O longão de ${q} foi sofrido. Hoje sai ainda mais devagar e come antes.` : k === 'forte' ? `O treino forte de ${q} foi sofrido. Se pesar hoje, tira um ou dois do fim.` : '';
+  if (s === 'sofrido') return k === 'leve' ? `O leve de ${q} foi sofrido. ${r ? `Desta vez, fica em ${ritmoLido(r.leve[1], x)}` : 'Desta vez, vai mais devagar'}, mesmo que pareça lento.` : k === 'longo' ? `O longão de ${q} foi sofrido. Desta vez, sai ainda mais devagar e come antes.` : k === 'forte' ? `O treino forte de ${q} foi sofrido. Se pesar desta vez, tira um ou dois do fim.` : '';
   return k === 'forte' ? `O treino forte de ${q} sobrou. Não acelera por isso: o plano já sobe sozinho.` : '';
 }
 /* a maior corrida antes deste dia, feita ou marcada no plano */
@@ -51,18 +53,15 @@ function maiorAntes(d) { let m = {km: E.cfg.maior || 0, d: null}; for (const z i
 const FOLEGO = {p42: 'um pouco mais firme que o leve, e a frase já sai mais curta', p21: 'firme, só saem frases curtas', limiar: 'firme, só saem frases curtas', p10: 'forte e controlado, saem poucas palavras', p5: 'forte, saem duas ou três palavras', tiro: 'forte, saem duas ou três palavras'};
 const JEITO = {
   leve(x, r) {
-    const l = [], a = antesD(x.data), z = depoisD(x.data), retas = x.passos.find(p => p.x && p.de[0].nome === 'Reta'), d = duraT(x);
+    const l = [], a = antesD(x.data), z = depoisD(x.data), p = z ? null : proxPesa(x.data), retas = x.passos.find(p => p.x && p.de[0].nome === 'Reta'), d = duraT(x), g = geisDoTreino(x);
     if (retas) {
-      const base = x.passos[0];
-      l.push(`Primeiro, ${quanto(base)} leves de verdade. As retas são só no fim, num trecho plano${r && x.onde !== 'esteira' ? ` de uns ${Math.round(20 / (r.tiro * .92) * 100) * 10} m` : ''}.`);
+      l.push(`Primeiro, ${quanto(x.passos[0])} leves de verdade. As retas são só no fim, num trecho plano${r && !/esteira|trilha/.test(x.onde) ? ` de uns ${Math.round(20 / (r.tiro * .92) * 100) * 10} m` : ''}.`);
       l.push('Cada reta: 5 s acelerando, 10 s rápido e solto, 5 s tirando o pé. Não é tiro.');
-      l.push(`Se a próxima começar com você ofegante, a anterior foi forte demais. Trota mais um pouco.`);
+      l.push('Se a próxima começar com você ofegante, a anterior foi forte demais. Trota mais um pouco.');
     } else l.push(r && x.onde !== 'trilha' ? `De vez em quando, fala uma frase inteira em voz alta. Saiu picada, passa pra ${ritmoLido(r.leve[1], x)}.` : 'De vez em quando, fala uma frase inteira em voz alta. Saiu picada, tá rápido.');
-    if (a) l.push(`Ontem foi ${oTreino(a)}. O primeiro km é o mais lento de todos, só pra perna soltar.`);
-    const p = z ? null : proxPesa(x.data);
-    if (z) l.push(`Amanhã tem ${oTreino(z)}. Termina com vontade de correr mais.`); else if (p && !retas) l.push(`O próximo treino que pesa é ${comArtigo(pl.dias[p])}, ${emDiaF(p)}. O que você acelerar aqui falta lá.`);
-    if (geisDoTreino(x)) l.push(geisDoTreino(x)); else if (d > 3600) l.push('Passa de 1 hora: leva água, ou passa por um bebedouro na metade.');
-    if (l.length < 2 && !a) l.push('O primeiro km é o mais lento de todos. A perna leva uns 10 min pra esquentar.');
+    if (g) l.push(g); else if (d > 3600) l.push('Passa de 1 hora: leva água, ou passa por um bebedouro na metade.');
+    if (z) l.push(`${amanhaTem(x.data, z)}. Termina com vontade de correr mais.`); else if (p && !retas) l.push(`O próximo treino que pesa é ${comArtigo(pl.dias[p])}, ${emDiaF(p)}. O que você acelerar aqui falta lá.`);
+    if (a) l.push(`${ontemFoi(x.data, a)}. O primeiro km é o mais lento de todos, só pra perna soltar.`); else if (l.length < 2) l.push('O primeiro km é o mais lento de todos. A perna leva uns 10 min pra esquentar.');
     if (l.length < 3) l.push(x.onde === 'esteira' ? 'Muda a velocidade um pouquinho a cada 10 min. Perna parada no mesmo ritmo cansa mais cedo.' : 'Na subida, encurta o passo e deixa o ritmo cair. O esforço é que fica igual.');
     return l;
   },
@@ -103,7 +102,7 @@ const JEITO = {
   ritmo(x, r) {
     const b = x.passos.find(p => p.x), c = x.passos.find(p => p.fase === 'forte' && !p.x), f = b ? b.de[0] : c, z = r && x.onde !== 'trilha' && f ? r[f.z] : 0, l = [], p = pl.provas.find(q => q.data > x.data && modoDa(q, pl.alvo) === 'valendo') || pl.alvo, falta = entre(x.data, p.data);
     if (x.porque === PORQUE.afia) {
-      l.push(z && f.km ? `${cadaUm(f.km)} sai em ${cronom(f.km * z)}, cravado. A perna vai pedir mais, e hoje a resposta é não.` : 'No ritmo da prova, cravado. A perna vai pedir mais, e hoje a resposta é não.');
+      l.push(z && f.km ? `${cadaUm(f.km)} sai em ${cronom(f.km * z)}, cravado. A perna vai pedir mais, e a resposta é não.` : 'No ritmo da prova, cravado. A perna vai pedir mais, e a resposta é não.');
       l.push(`Terminou querendo mais um? É sinal de que tá no ponto. ${b ? `São ${b.x} e acabou.` : ''}`.trim());
       l.push(`${falta === 1 ? 'Falta 1 dia' : `Faltam ${falta} dias`} ${praProva(p)}. Treino a mais agora não vira velocidade, só cansaço.`); return l;
     }
@@ -140,13 +139,13 @@ const JEITO = {
       const c = b.de[0], corre = b.x * (c.min || c.seg / 60);
       l.push(`Corre tão devagar que dê pra conversar. Cansou antes da ${ordinal(Math.min(3, b.x), 1)} volta, tá rápido.`);
       l.push(`Não pula a caminhada quando sobrar fôlego. São ${b.x} voltas, e é ela que leva até a última.`);
-      l.push(`Somando, são ${num(corre)} min correndo hoje.${fim ? ` Em ${porExtenso(fim.data)}, viram ${num(fim.passos[fim.passos.length - 1].min)} sem parar.` : ''}`);
+      l.push(`Somando, são ${num(corre)} min correndo.${fim ? ` Em ${porExtenso(fim.data)}, viram ${num(fim.passos[fim.passos.length - 1].min)} sem parar.` : ''}`);
     } else { l.push('Começa mais devagar do que nas semanas anteriores. Agora não tem caminhada pra descansar no meio.'); l.push('Se precisar andar, anda 1 min e volta. Conta igual.'); l.push('Os 5 min andando no começo não são opcionais: é ali que a perna acorda.'); }
     return l;
   },
   prova(x, r) {
     const p = pl.provas.find(q => q.data === x.data) || pl.alvo, a = pl.alvo, l = [];
-    if (x.passos[0].z === 'leve') return [`Larga lá atrás e corre ${r ? `de ${pace(r.leve[0])} a ${pace(r.leve[1])} por km` : 'leve'}, como num longão.`, `Testa o café da manhã, o gel e a roupa que vão ${praProva(a)}.`, `Faltam ${entre(x.data, a.data)} dias pra ela. Passar gente hoje não vale nada.`];
+    if (x.passos[0].z === 'leve') return [`Larga lá atrás e corre ${r ? `de ${pace(r.leve[0])} a ${pace(r.leve[1])} por km` : 'leve'}, como num longão.`, `Testa o café da manhã, o gel e a roupa que vão ${praProva(a)}.`, `Faltam ${entre(x.data, a.data)} dias pra ela. Passar gente aqui não vale nada.`];
     const T = alvoP(p), e = T && ritmoP(p.km, T), g = T ? geisP(T) : [];
     l.push(e ? `Os primeiros ${e.k0 > 1 ? `${e.k0} km saem` : '1.000 m saem'} a ${pace(Math.round(e.p0))} por km, mesmo que dê pra mais. Depois, ${pace(Math.round(e.p1))}.` : 'O primeiro quarto da prova tem que parecer fácil demais. Se não parecer, segura.');
     if (g.length) l.push(`${g.length} géis, um a cada 30 min, com água. O primeiro no km ${semMeio(e.em(1800))}.`); else if (!T && p.km > 15) l.push('Gel a cada 30 min, o primeiro aos 30, sempre com água.');
@@ -154,21 +153,34 @@ const JEITO = {
     l.push('Liga o relógio quando pisar no tapete, não quando ouvir a largada.');
     return l;
   },
+  /* treino montado na conversa: repetição, escada de partes fortes ou um bloco só */
   livre(x, r) {
-    const b = x.passos.find(p => p.x), f = b?.de[0], z = r && x.onde !== 'trilha' && f?.km ? r[f.z]?.length ? 0 : r[f.z] : 0, l = [], a = antesD(x.data), emKm = x.passos.some(p => p.km || p.de?.some(q => q.km));
-    const forte = x.passos.reduce((s, p) => s + (p.x ? p.x * tempoT([p.de[0]], r) : p.fase === 'forte' ? tempoT([p], r) : 0), 0), tudo = tempoT(x.passos, r);
-    if (z) l.push(`${cadaUm(f.km)} sai em ${cronom(f.km * z)}.`);
-    if (b) l.push(`São ${b.x} vezes. ${b.x > 2 ? `Os dois primeiros têm que parecer fáceis, senão o ${ordinal(b.x)} não sai.` : 'O primeiro tem que terminar com sobra.'}`);
-    if (forte > 90) l.push(r || !emKm ? `De ${dizMin(Math.round(tudo / 60))}, ${Math.round(forte / 60)} são fortes. O resto vai leve de verdade, senão eles não saem.` : 'Só a parte forte é forte. O resto vai no mais lento que der, senão ela não sai.');
-    if (a) l.push(`Ontem foi ${oTreino(a)}. Se a perna estiver pesada, corta um terço das repetições.`);
+    if (x.tipo === 'leve') return JEITO.leve(x, r);
+    const B = x.passos.filter(p => p.x), F = x.passos.filter(p => !p.x && p.fase === 'forte'), z = f => r && x.onde !== 'trilha' && !Array.isArray(r[f.z]) && r[f.z] || 0, dura = f => tempoT([f], r), a = antesD(x.data), l = [];
+    const forte = Math.round((B.reduce((s, p) => s + p.x * dura(p.de[0]), 0) + F.reduce((s, f) => s + dura(f), 0)) / 60), tudo = Math.round(tempoT(x.passos, r) / 60), emKm = x.passos.some(p => p.km || p.de?.some(q => q.km));
+    if (B.length) {
+      const b = B[0], c = B.map(p => p.de[0]).find(f => f.km && z(f));
+      if (B.length > 1) l.push(`São ${lista(B.map(p => `${p.x} de ${quanto(p.de[0])}`))}. Guarda perna pro segundo bloco.`); else l.push(`São ${b.x} vezes. ${b.x > 2 ? `Os dois primeiros têm que parecer fáceis, senão o ${ordinal(b.x)} não sai.` : 'O primeiro tem que terminar com sobra.'}`);
+      if (c) l.splice(B.length > 1 ? 1 : 0, 0, `${cadaUm(c.km)} sai em ${cronom(c.km * z(c))}.`);
+    } else if (F.length > 1) {
+      const m = F.reduce((q, f) => dura(f) > dura(q) ? f : q), u = F[F.length - 1], mesma = f => quanto(f) === quanto(F[0]) && f.z === F[0].z;
+      if (dura(m) > dura(F[0]) + 5) { const v = F.filter(f => quanto(f) === quanto(m)).length > 1; l.push(`${v ? 'As partes' : 'A parte'} de ${quanto(m)}${z(m) ? `, a ${ritmoLido(z(m), x)},` : ''} ${v ? 'são as mais longas. Chega nelas' : 'é a mais longa. Chega nela'} com fôlego de sobra.`); } else l.push(`São ${F.length} partes fortes${F.every(mesma) ? ` de ${quanto(u)}${z(u) ? `, a ${ritmoLido(z(u), x)}` : ''}` : ''}. A primeira tem que parecer fácil, senão a última não sai.`);
+      if (mesma(u) && !F.every(mesma)) l.push(`A última de ${quanto(u)} tem que sair igual à primeira. Se sair mais lenta, o começo foi rápido demais.`);
+    } else if (F.length) {
+      const f = F[0], q = z(f);
+      l.push(q ? `São ${quanto(f)} a ${ritmoLido(q, x)}${f.km ? `, uns ${dizMin(Math.round(dura(f) / 60))} sem parar` : ''}. O começo dessa parte tem que parecer lento.` : `São ${quanto(f)} sem parar. O esforço é ${FOLEGO[f.z] || FOLEGO.p21}.`);
+      l.push(`Na metade, testa uma frase curta. Se não sair nada, alivia${q && x.onde !== 'esteira' ? ' uns 5 s por km' : ''}.`);
+    }
+    if (forte > 1) l.push(r || !emKm ? `De ${dizMin(tudo)}, ${forte}${tudo < 60 ? '' : ' min'} são fortes. O resto vai leve de verdade, senão eles não saem.` : 'Só a parte forte é forte. O resto vai no mais lento que der, senão ela não sai.');
     if (geisDoTreino(x)) l.push(geisDoTreino(x));
-    if (l.length < 3) l.push(b ? `Se um sair bem pior que o anterior, para ali. O treino já valeu.` : 'O começo tem que parecer lento demais. Se não parecer, segura.');
+    if (a) l.push(`${ontemFoi(x.data, a)}. Se a perna estiver pesada, ${B.length ? 'corta um terço das repetições' : F.length > 1 ? 'para uma parte antes' : 'encurta a parte forte'}.`);
+    if (l.length < 3) l.push(B.length ? 'Se um sair bem pior que o anterior, para ali. O treino já valeu.' : 'Se o ritmo fugir antes do fim, solta e volta leve. O treino já valeu.');
     return l;
   }
 };
 function linhasDoJeito(x) {
   const l = (JEITO[x.livre ? 'livre' : x.tipo] || JEITO.leve)(x, pl.r).filter(Boolean), u = x.data >= hoje && !E.feitos[x.data] && x.porque !== PORQUE.afia ? daUltima(x) : '';
-  return u ? [u, ...l].slice(0, 5) : l;
+  return (u ? [u, ...l] : l).slice(0, 4);
 }
 const listaJeito = x => `<ul class="mudou jeito">${linhasDoJeito(x).map(t => `<li>${t}</li>`).join('')}</ul>`;
 const comoFazer = x => `<h2>Como fazer</h2>${listaJeito(x)}`;
@@ -213,10 +225,10 @@ function antesDeSair(x) {
 function linhasDaFolga(d) {
   const l = [], a = antesD(d), z = vivoEm(mais(d, 1)), g = z && duraMais(z) > 4500, p = Object.keys(pl.dias).filter(q => q > d && vivoEm(q)).sort()[0], f = (E.cfg.fora || []).find(q => d >= q.de && d <= q.ate);
   if (f && /^(dor|febre|exausto|alarme)$/.test(f.motivo)) return [];
-  if (a) l.push(`${d === hoje ? 'Ontem' : 'No dia anterior'} ${d > hoje ? 'tem' : 'foi'} ${oTreino(a)}. A perna leva de 1 a 2 dias pra se refazer, e é aqui que isso acontece.`);
+  if (a) l.push(`${ontemFoi(d, a)}. A perna leva ${a.tipo === 'prova' ? a.km > 30 ? 'de 2 a 3 semanas' : a.km > 15 ? 'de 3 a 7 dias' : 'de 2 a 3 dias' : a.km > 24 ? 'de 2 a 3 dias' : 'de 1 a 2 dias'} pra se refazer, e é aqui que isso ${a.tipo === 'prova' ? 'começa' : 'acontece'}.`);
   if (z && z.tipo !== 'prova') {
-    if (g) l.push(`${d === hoje ? 'Amanhã' : 'No dia seguinte'} tem ${oTreino(z)}, mais de 75 min. Janta com arroz, macarrão ou batata, e já separa roupa, água e gel.`);
-    else if (ehForte(z) || z.tipo === 'longo') l.push(`${d === hoje ? 'Amanhã' : 'No dia seguinte'} tem ${oTreino(z)}. Dorme cedo: noite ruim aparece primeiro no treino que pesa.`);
+    if (g) l.push(`${amanhaTem(d, z)}, mais de 75 min. Janta com arroz, macarrão ou batata, e já separa roupa, água e gel.`);
+    else if (ehForte(z) || z.tipo === 'longo') l.push(`${amanhaTem(d, z)}. Dorme cedo: noite ruim aparece primeiro no treino que pesa.`);
   }
   if (p && l.length) l.push(`Se der vontade de correr, guarda. O que você gastar aqui falta ${emDiaF(p).replace(/^(hoje|amanhã)$/, 'no treino de $1')}.`);
   return l;

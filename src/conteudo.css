@@ -39,7 +39,11 @@
 /* prova */
 .alvo .feito strong{font-weight:680}
 .alvo output{font-stretch:125%;font-weight:720;font-size:30px;min-width:112px;letter-spacing:-.02em}
+.alvo .lg{font-size:27px;min-width:130px}
 .alvo p{margin-top:10px}
+.alvo .mm,.dobra .mm{-webkit-user-select:none;user-select:none}
+.comida-p>*+*{margin-top:18px}
+.comida-p>h2{margin-top:18px}
 .alvo b{font-weight:680}
 .passagem{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}
 .passagem th,.passagem td{vertical-align:top;text-align:right;padding:9px 0 9px 10px;font-weight:450}
@@ -89,7 +93,7 @@
 
 /* força */
 .pag .semana{margin-top:20px}
-.dias-f{display:grid;grid-template-columns:repeat(7,1fr);margin:0 -10px;min-height:40px;padding-bottom:14px}
+.dias-f{display:grid;grid-template-columns:repeat(7,1fr);margin:0 -10px;min-height:32px;padding-bottom:2px}
 .dias-f span{display:grid;place-items:center}
 .bala{display:grid;place-items:center;width:28px;height:28px;border-radius:50%;background:#000;color:#fff;font-style:normal;font-weight:720;font-size:16px;line-height:1}
 .bala.vaga{background:#fff;color:#000;box-shadow:inset 0 0 0 3.5px #000}
@@ -104,7 +108,8 @@
 /* um exercício por vez */
 #execucao{width:100%;max-width:520px;height:100dvh;max-height:none;margin:0 auto;border:0;background:var(--celeste);color:#000;overflow:hidden auto;overscroll-behavior:contain}
 #execucao::backdrop{background:var(--celeste)}
-.tf{min-height:100%;display:flex;flex-direction:column;background:#fff}
+.tf-tudo{min-height:100%;display:flex;flex-direction:column}
+.tf{flex:1;display:flex;flex-direction:column;background:#fff}
 .tf-cima{background:var(--celeste);padding:max(10px,env(safe-area-inset-top)) var(--lado) 0;overflow:hidden}
 .tf-topo{display:flex;align-items:center;gap:12px}
 .tf-topo .fecha{margin:0 0 0 -13px}
@@ -128,6 +133,11 @@
 .tf .dupla button{padding:0 10px}
 .tf .ch-pe{position:sticky;bottom:0;background:#fff}
 
+/* o fim da linha */
+.abre .linhas{margin-top:26px}
+.abre .linhas,.abre .linhas li{border-color:#000}
+.abre .linhas small{color:#000}
+
 /* o que já foi corrido */
 .tres-p{grid-template-columns:repeat(3,auto)}
 .tres-p dd{font-stretch:112%;font-weight:720;font-size:24px;letter-spacing:-.02em}
@@ -140,8 +150,10 @@
 .barras-d .d{fill:var(--mudo)}
 .barras-d .sel text{font-weight:740;fill:#000}
 .papel>.leg-d{margin-top:8px}
+.serie-d{text-wrap:balance}
 .corridas .q{flex:none;width:58px;font-variant-numeric:tabular-nums}
 .corridas .fim{color:#000;font-weight:680}
 .nota-d{overflow-wrap:anywhere}
 .vazio-d{margin-bottom:-6px}
-@media(max-width:340px){.alvo output{min-width:88px;font-size:26px}.passagem th,.passagem td{padding-left:6px}.passagem thead th{padding-left:10px;font-size:14px}.passagem tbody th,.passagem .gel td:first-child,.passagem .nt td{padding-left:35px}.passagem tbody th,.passagem tbody td{font-size:17px}.passagem .gel td,.passagem .gel td:first-child,.passagem .nt td{font-size:15.5px}.exerc li{grid-template-columns:104px 1fr;gap:12px}.manha li{padding-left:80px}.manha li::before{left:61px}.manha li::after,.manha li.f::after{left:58px}.manha i{width:50px;font-size:17px}}
+@media(max-width:370px){.alvo .feito{flex-wrap:wrap;gap:4px 8px}.alvo .feito strong{flex:1 0 100%}.alvo output,.alvo .lg{flex:1;font-size:30px}}
+@media(max-width:340px){.passagem th,.passagem td{padding-left:6px}.passagem thead th{padding-left:10px;font-size:14px}.passagem tbody th,.passagem .gel td:first-child,.passagem .nt td{padding-left:35px}.passagem tbody th,.passagem tbody td{font-size:17px}.passagem .gel td,.passagem .gel td:first-child,.passagem .nt td{font-size:15.5px}.exerc li{grid-template-columns:104px 1fr;gap:12px}.manha li{padding-left:80px}.manha li::before{left:61px}.manha li::after,.manha li.f::after{left:58px}.manha i{width:50px;font-size:17px}}

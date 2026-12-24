@@ -130,13 +130,16 @@ function resolve() {
   const falas = [...r.falas, ...r.pergs.map(p => responde(p, r))].filter(Boolean);
   if (M.regra) m.t = falas.join('\n'); else if (falas.length && !m.nota) m.nota = falas.slice(0, 2).join(' ');
   const dias = M.novo ? diasQueMudam(pl, M.novo) : [];
-  if (r.mexeu && r.ja && M.pediu !== false && dias.length < 4) jaVale(dias); else mostraMudanca(dias);
+  if (r.mexeu && r.ja && M.pediu !== false && dias.length < 4) jaVale(dias);
+  /* pediu pra IA e não sobrou nada em aberto: muda, mostra o antes e o depois, e a volta fica no cartão */
+  else if (r.mexeu && !M.regra && M.pediu !== false && !r.perguntas.length && !(r.opcoes?.length > 1)) jaValeTudo(dias);
+  else mostraMudanca(dias);
   guardaPapo();
 }
 /* o que acontece com cada treino que a frase cancelou */
 const furados = (novo, f) => Object.keys(f).filter(d => f[d].nao && !E.feitos[d]?.nao && pl.dias[d]).map(d => { const x = novo.dias[d], n = titulo(pl.dias[d]), q = maiuscula(quando(d)); return x?.foi ? `${n} passa pra ${quando(x.foi)}, ${porExtenso(x.foi)}.` : x?.perdeu ? `${q} vira folga. ${n} não cabe mais nesta semana.` : `${q} vira folga. Corrida leve que fura não volta.`; });
 /* o antes e o depois, com as escolhas que a frase deixou em aberto. nada muda até a pessoa confirmar */
-function quadroMudanca(dias) {
+function quadroMudanca(dias, feito) {
   const {r, novo} = M, poucos = novo && r.ja && dias.length && dias.length < 4, l = novo && !poucos ? [...furados(novo, r.feitos), ...explica(pl, novo, E.cfg, r.cfg)] : [], A = trilhoDe(pl), B = novo && trilhoDe(novo);
   M.dif = novo && !poucos ? A.n !== B.n || A.s.some((s, i) => Math.abs(s.km - (B.s[i]?.km || 0)) >= 2 || !!s.p !== !!B.s[i]?.p) : false; let h = '';
   if (r.opcoes?.length > 1) h += `<div class="op" role="radiogroup" aria-label="Qual prova">${r.opcoes.map((o, i) => `<button role="radio" aria-checked="${o.sim}" data-a="esc" data-c="prova" data-x="${i}"><span><b>${esc(o.nome)}</b><small>${porExtenso(o.data)}${o.nota ? `, ${o.nota}` : ''}</small></span></button>`).join('')}</div>`;
@@ -146,8 +149,8 @@ function quadroMudanca(dias) {
   if (l.length) h += `<ul class="mudou">${l.map(x => `<li>${esc(x)}</li>`).join('')}</ul>`;
   else if (novo && !poucos && !r.falas.length && !r.perguntas.length) h += '<p>O plano já dá conta disso. Quase nada muda.</p>';
   if (!novo && !h && M.regra && !r.falas.length && !r.pergs.length) h = '<p>Isso não muda o plano.</p>';
-  if (r.sugere.length) h += fichasEx(r.sugere);
-  return h + (novo ? `<div class="dupla"><button class="cheio" data-a="vale">${M.pediu === false ? 'Pode fazer' : 'Confirmar'}</button><button class="vazio" data-a="naovale">Deixa</button></div>` : '');
+  if (r.sugere.length && !feito) h += fichasEx(r.sugere);
+  return h + (feito ? '<button class="texto" data-a="desfaz">Desfazer</button>' : novo ? `<div class="dupla"><button class="cheio" data-a="vale">${M.pediu === false ? 'Pode fazer' : 'Confirmar'}</button><button class="vazio" data-a="naovale">Deixa</button></div>` : '');
 }
 function mostraMudanca(dias = diasQueMudam(pl, M.novo)) {
   const {m, novo} = M, h = quadroMudanca(dias), alvo = m || $('#f-saida'); M.pende = !!novo;
@@ -171,6 +174,11 @@ function jaVale(dias) {
   }
   m.v = `${(dias.length ? dias : [dia]).slice(0, 3).map(d => cartaoDia(d)).join('')}<button class="texto" data-a="desfaz">Desfazer</button>`; m.mudou = 1; refaz(m);
 }
+function jaValeTudo(dias) {
+  const {r, txt, passado, m, novo} = M, A = trilhoDe(pl), B = trilhoDe(novo), h = quadroMudanca(dias, true), dif = M.dif, prova = r.cfg.provas.map(p => p.id).join() !== E.cfg.provas.map(p => p.id).join();
+  troca(r, txt, passado); M = null; if (dias.length) dia = dias[0]; if (prova) semSel = -1; pinta(); marcaEnvio();
+  m.v = h; m.mudou = 1; m.t ||= 'Pronto.'; refaz(m); if (dif) anima($('.f-linha', m.el), A, B, {alt: 84, ja: dentro(hoje), antes: A}); mostraCartao(m);
+}
 /* pisca o treino que acabou de mudar */
 const mexeu = () => { const h = $('.hoje h1'); if (h && !parado) { h.classList.remove('novo'); void h.offsetWidth; h.classList.add('novo'); } };
 function vale() {
@@ -189,7 +197,7 @@ function semAMudanca(velho, pos, agora1) {
   for (const k of new Set([...Object.keys(agora1), ...Object.keys(pos)])) if (!igual(agora1[k], pos[k])) { if (k === 'ajustes') r[k] = semAMudanca(velho[k] || {}, pos[k] || {}, agora1[k] || {}); else if (agora1[k] === undefined) delete r[k]; else r[k] = agora1[k]; }
   return r;
 }
-function desfaz(m) { const u = E.ultima; if (!u) return; const de = trilhoDe(pl), papo = $('#folha').open && $('#papo'), alvo = m?.q ? m : papo && [...PP].reverse().find(x => x.mudou); if (u.tudo) { Object.assign(E, u.tudo); novinho = false; } else { E.cfg = semAMudanca(u.cfg, u.pos?.cfg, E.cfg); E.feitos = semAMudanca(u.feitos, u.pos?.feitos, E.feitos); if (u.linha) E.linha = u.linha; } E.ultima = null; if (!E.feitos[hoje]) delete E.passado[hoje]; calcula(); salva(); if (papo) { pinta(); marcaEnvio(); for (const x of PP) if (x.mudou) { x.mudou = 0; if (x !== alvo) { x.v = '<p class="miudo">Voltou como estava.</p>'; refaz(x); } } if (alvo) { alvo.v = '<p class="miudo">Voltou como estava.</p>'; if (alvo.t === 'Voltou como estava.') alvo.v = ''; refaz(alvo); } return; } fecha(); fechaChegada(); if (vista === 'caminho') veioDe = de; pinta(); marcaEnvio(); avisa('Voltou como estava.'); }
+function desfaz(m) { const u = E.ultima; if (!u) return; const de = trilhoDe(pl), papo = $('#folha').open && $('#papo'), alvo = m?.q ? m : papo && [...PP].reverse().find(x => x.mudou); if (u.tudo) { Object.assign(E, u.tudo); novinho = false; } else { E.cfg = semAMudanca(u.cfg, u.pos?.cfg, E.cfg); E.feitos = semAMudanca(u.feitos, u.pos?.feitos, E.feitos); if (u.linha) E.linha = u.linha; } E.ultima = null; if (!E.feitos[hoje]) delete E.passado[hoje]; calcula(); salva(); if (papo) { pinta(); marcaEnvio(); for (const x of PP) if (x.mudou) { x.mudou = 0; if (x !== alvo) { x.v = '<p class="miudo">Voltou como estava.</p>'; x.sugere = null; refaz(x); } } if (alvo) { alvo.v = m?.q ? '' : '<p class="miudo">Voltou como estava.</p>'; refaz(alvo); } return; } fecha(); fechaChegada(); if (vista === 'caminho') veioDe = de; pinta(); marcaEnvio(); avisa('Voltou como estava.'); }
 /* a pausa acabou antes da hora */
 function voltei() { const r = aplica([{t: 'voltei'}], {hoje, cfg: E.cfg, feitos: E.feitos, pl}, {}); if (!r.mexeu) return; troca(r, 'a pausa acabou antes', null, false); vista = 'hoje'; dia = hoje; pinta(); scrollTo(0, 0); marcaEnvio(); avisa('Boa. O plano retoma daqui, por baixo.', 'Desfazer', desfaz); }
 

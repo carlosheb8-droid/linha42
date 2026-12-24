@@ -42,7 +42,7 @@ async function demo() {
 /* frases de exemplo que fazem sentido pra este plano, nesta época */
 function exemplos(cfg, p) {
   const alvo = p.alvo, l = [], m = dt(hoje).getMonth(), meio = PROVAS.filter(q => q.kms.includes(21.0975) && q.data > mais(hoje, 55) && entre(q.data, alvo.data) > 35 && !cfg.provas.some(x => x.data === q.data)).sort((a, b) => Math.abs(entre(a.data, alvo.data) - 56) - Math.abs(entre(b.data, alvo.data) - 56))[0];
-  if (alvo.km > 22 && meio) l.push(`Quero uma meia em ${MES[dt(meio.data).getMonth()]}`);
+  if (alvo.km > 22 && meio && cfg.provas.length < 2) l.push(`Quero uma meia em ${MES[dt(meio.data).getMonth()]}`);
   l.push(`Viajo de 10 a 20 de ${MES[(m + 2) % 12]}`);
   const d = cfg.dias.filter(x => x !== cfg.longo && x < 5); if (d.length && cfg.dias.length > 3) l.push(`Não consigo mais correr na ${DIAS[d[d.length - 1]]}`);
   if (!cfg.marca) l.push('Fiz 10 km em 52 min');
@@ -102,7 +102,7 @@ function vHoje() {
 }
 function vChegou() {
   const p = pl.alvo, km = Object.values(E.feitos).reduce((a, f) => a + (f.km || 0), 0);
-  return `<section class="campo abre"><p class="marca">${GLIFO}Linha 42</p><h1>${faz(p.data) ? 'Você chegou' : 'Fim da linha'}</h1><p class="lead">${esc(p.nome)}, ${porExtenso(p.data)}.${km ? ` Foram ${Math.round(km)} km anotados até aqui.` : ''} Descansa umas duas semanas antes de pensar na próxima.</p><button class="cheio largo" style="margin-top:auto" data-v="quiz">Escolher a próxima prova</button></section>`;
+  return `<section class="campo abre"><p class="marca">${GLIFO}Linha 42</p><h1>${faz(p.data) ? 'Você chegou' : 'Fim da linha'}</h1><p class="lead">${esc(p.nome)}, ${porExtenso(p.data)}.${km ? ` Foram ${Math.round(km)} km anotados até aqui.` : ''} Descansa umas duas semanas antes de pensar na próxima.</p>${linhasDoFim(p)}<button class="cheio largo" style="margin-top:auto" data-v="quiz">Escolher a próxima prova</button></section>`;
 }
 
 /* ---------- caminho ---------- */

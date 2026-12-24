@@ -197,8 +197,8 @@ function apita(f, s = .14) {
   if (le(FORCA, {}).mudo) return;
   try { if (navigator.audioSession) navigator.audioSession.type = 'ambient'; somF ??= new (window.AudioContext || window.webkitAudioContext)(); somF.resume?.(); const o = somF.createOscillator(), g = somF.createGain(), t = somF.currentTime; o.frequency.value = f; g.gain.setValueAtTime(.0001, t); g.gain.exponentialRampToValueAtTime(.22, t + .012); g.gain.exponentialRampToValueAtTime(.0001, t + s); o.connect(g).connect(somF.destination); o.start(t); o.stop(t + s + .03); } catch {}
 }
-function telaF() { let d = $('#execucao'); if (!d) { d = document.createElement('dialog'); d.id = 'execucao'; d.setAttribute('aria-labelledby', 'tf-h'); document.body.append(d); d.addEventListener('close', () => { if (exeF) { clearInterval(exeF.bate); exeF = null; podeSono(); if (vista === 'forca') pinta(); } }); d.addEventListener('cancel', e => { if (exeF && !exeF.fim) { e.preventDefault(); pausaF(true); } }); } return d; }
-function comecaF(k) { exeF = {k, l: filaF(k), i: -1, resta: 0, ate: 0, bate: 0, pausa: false}; const d = telaF(); d.innerHTML = ''; if (!d.open) d.showModal(); semSono(); exeF.bate = setInterval(contaF, 200); passaF(1); }
+function telaF() { let d = $('#execucao'); if (!d) { d = document.createElement('dialog'); d.id = 'execucao'; d.setAttribute('aria-labelledby', 'tf-h'); d.innerHTML = '<p class="so-voz" role="status"></p><div class="tf-tudo"></div>'; document.body.append(d); d.addEventListener('close', () => { if (exeF) { clearInterval(exeF.bate); exeF = null; podeSono(); if (vista === 'forca') pinta(); } }); d.addEventListener('cancel', e => { if (exeF && !exeF.fim) { e.preventDefault(); pausaF(true); } }); } return d; }
+function comecaF(k) { exeF = {k, l: filaF(k), i: -1, resta: 0, ate: 0, bate: 0, pausa: false}; const d = telaF(); if (!d.open) d.showModal(); semSono(); exeF.bate = setInterval(contaF, 200); passaF(1); }
 function passaF(n) {
   const x = exeF; if (!x || x.fim) return; x.i = Math.max(0, x.i + n); const p = x.l[x.i];
   if (!p) { x.fim = true; clearInterval(x.bate); podeSono(); if (x.k !== 'q') marcaF(x.k); apita(660, .5); return pintaF(); }
@@ -208,17 +208,19 @@ function passaF(n) {
 function pausaF(sim = !exeF.pausa) { if (!exeF || exeF.fim) return; if (sim === exeF.pausa) return; exeF.pausa = sim; if (sim) { exeF.resta = Math.max(0, exeF.ate - Date.now()); podeSono(); } else { exeF.ate = Date.now() + exeF.resta; semSono(); } pintaF(); }
 function contaF() { const x = exeF; if (!x || x.pausa || x.fim) return; const s = Math.ceil((x.ate - Date.now()) / 1000); if (s <= 0) return passaF(1); const o = $('#tf-n'); if (o && +o.textContent !== s) o.textContent = s; }
 function pintaF() {
-  const x = exeF, d = telaF(), r = ROTINA[x.k], p = x.l[x.i], tot = r.l.length * r.voltas, onde = x.fim ? tot : p.e, mudo = !!le(FORCA, {}).mudo, foco = document.activeElement?.dataset?.a;
+  const x = exeF, tela = telaF(), d = $('.tf-tudo', tela), voz = $('.so-voz', tela), r = ROTINA[x.k], p = x.l[x.i], tot = r.l.length * r.voltas, onde = x.fim ? tot : p.e, mudo = !!le(FORCA, {}).mudo, foco = document.activeElement?.dataset?.a;
   const linha = `<div class="tf-topo"><button class="fecha" data-a="fsai" aria-label="Sair">${XIS}</button><div class="tf-linha" role="img" aria-label="Exercício ${Math.min(onde + 1, tot)} de ${tot}">${Array.from({length: tot}, (_, i) => `<i class="${i < onde ? 'ja' : i === onde && !x.fim ? 'agora' : ''}"></i>`).join('')}</div><button class="tf-som" data-a="fsom" aria-pressed="${!mudo}">${mudo ? 'Sem som' : 'Com som'}</button></div>`;
   if (x.fim) {
     const l = letrasF(segunda(hoje)), px = Object.keys(l).find(z => z > hoje), hj = pl.dias[hoje];
     d.innerHTML = gruda(`<div class="tf"><div class="tf-cima">${linha}<div class="tf-palco">${bonecoSVG(x.k === 'q' ? 'corre' : 'chega', {t: .999})}</div></div><div class="tf-meio"><h2 id="tf-h">${x.k === 'q' ? 'Corpo quente' : `${r.nome} feita`}</h2><p>${x.k === 'q' ? `Agora 2 ou 3 retas de 20 s, acelerando solto${vivoEm(hoje) && ehForte(hj) && hj.tipo !== 'prova' && !E.feitos[hoje] ? `, e começa: ${esc(titulo(hj).replace(/^L/, 'l'))}` : ''}.` : `Marcada em ${porExtenso(hoje)}. ${px ? `A próxima é a ${l[px].toUpperCase()}, ${emDiaF(px)}.` : 'A próxima fica pra semana que vem.'}`}</p></div><div class="ch-pe"><button class="cheio largo" data-a="fsai">${x.k === 'q' ? 'Voltar pro treino' : 'Pronto'}</button></div></div>`);
-    return $('#execucao .cheio').focus({preventScroll: true});
+    voz.textContent = 'Terminou.'; return $('#execucao .cheio').focus({preventScroll: true});
   }
   const e = EXERC[p.q], lado = dizLado(p), desc = p.pausa && p.pausa !== 'troca';
   d.innerHTML = gruda(`<div class="tf${p.pausa ? ' descansa' : ''}"><div class="tf-cima">${linha}<div class="tf-palco">${bonecoSVG(p.q, {anda: !p.pausa, fica: !p.pausa && !e.rep, t: p.pausa ? 0 : 1, vira: p.lado === 1})}</div></div>
   <div class="tf-meio"><p class="tf-v">${[r.voltas > 1 && `Volta ${p.v + 1} de ${r.voltas}`, !desc && lado].filter(Boolean).join(', ') || r.nome}</p><h2 id="tf-h">${p.pausa === 'troca' ? 'Troca de lado' : desc ? 'Descansa' : e.nome}</h2><output id="tf-n" class="tf-n" role="timer">${Math.max(1, Math.ceil(x.resta / 1000))}</output><p class="tf-d">${desc ? `<b>Depois: ${e.nome.toLowerCase()}${e.lado ? `, começando ${e.lado === 'lado' ? 'pelo lado esquerdo' : 'pela direita'}` : ''}.</b> ${e.como}` : p.pausa ? `<b>Agora, ${lado}.</b> Erro comum: ${e.erro[0].toLowerCase() + e.erro.slice(1)}` : e.rep ? `<b>${x.k === 'q' ? 'No ritmo do boneco.' : `${e.rep} repetições, no ritmo do boneco.`}</b> ${e.como}` : `<b>Segura até zerar.</b> ${e.como}`}</p></div>
   <div class="ch-pe"><div class="dupla"><button class="cheio" data-a="fprox">${p.pausa ? 'Pular descanso' : 'Próximo'}</button><button class="vazio" data-a="fpausa">${x.pausa ? 'Continuar' : 'Pausar'}</button></div></div></div>`);
+  /* quem usa leitor de tela ouve o passo novo */
+  const diz = desc ? `Descansa. Depois, ${e.nome.toLowerCase()}` : p.pausa ? `Troca de lado. ${maiuscula(lado)}` : `${e.nome}${lado ? `, ${lado}` : ''}, ${p.seg} segundos`; if (voz.textContent !== diz) voz.textContent = diz;
   const b = $('.boneco', d); if (b) { b.dataset.de = performance.now() - (p.seg * 1000 - x.resta); if (x.pausa) b.dataset.pausa = 1; } if (foco && /^f/.test(foco)) $(`#execucao [data-a=${foco}]`)?.focus({preventScroll: true}); mexeBonecos();
 }
 function fechaF() { const d = $('#execucao'); if (d?.open) d.close(); }

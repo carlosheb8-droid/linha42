@@ -48,7 +48,7 @@ function linhaP(p) {
   poeN(f, mt ? 'Daqui pro fim, o que tiver. Conta uma estação de cada vez.' : 'Daqui pro fim, o que tiver.');
   /* as paradas na ordem em que aparecem: estação e gel */
   const l = [{k: 0}, ...[...est.map(k => ({k})), ...g.map(([k, m]) => ({k, gel: m}))].sort((a, b) => a.k - b.k || (a.gel ? -1 : 1))];
-  return `<table class="passagem"><caption class="so-voz">Ritmo e tempo em cada ponto da prova</caption><thead><tr><th scope="col"><span class="so-voz">Onde</span></th><th scope="col">${e ? 'Por km' : ''}</th><th scope="col">${e ? 'Relógio' : ''}</th></tr></thead><tbody>${l.map(({k, gel}) => {
+  return `<table class="passagem" data-vivo="passagem"><caption class="so-voz">Ritmo e tempo em cada ponto da prova</caption><thead><tr><th scope="col"><span class="so-voz">Onde</span></th><th scope="col">${e ? 'Por km' : ''}</th><th scope="col">${e ? 'Relógio' : ''}</th></tr></thead><tbody>${l.map(({k, gel}) => {
     if (gel) return `<tr class="gel"><td>Gel no km ${semMeio(k)}</td><td></td><td>${dizMin(gel)}</td></tr>`;
     const u = k === p.km, n = nota[k];
     return `<tr class="${u ? 'fim' : ''}"><th scope="row">${!k ? 'Largada' : u ? 'Chegada' : k > 21 && k < 21.2 ? 'Metade, 21 km' : mt || k * 2 !== p.km ? `${num(k)} km` : `Metade, ${num(k)} km`}</th><td class="rit">${e && k ? pace(Math.round(k <= e.k0 ? e.p0 : e.p1)) : ''}</td><td>${e && k ? u ? tempoP(T) : tempoC(Math.round(e.ate(k))) : ''}</td></tr>${n ? `<tr class="nt"><td colspan="3">${n.join(' ')}</td></tr>` : ''}`;
@@ -66,26 +66,26 @@ function comidaP(p) {
 /* ---------- a semana, dia por dia ---------- */
 /* quanto antes da largada: comer, água, chegar, aquecer, entrar na baia */
 const antesP = p => p.km > 15 ? [180, 120, 75, 30, 15] : [120, 90, 60, 25, 10];
-const deitaP = p => horaM(guardaP(p).h - antesP(p)[0] - 450);
+const cedoP = p => guardaP(p).h - antesP(p)[0] < 660, deitaP = p => cedoP(p) ? `deita até as ${horaM(guardaP(p).h - antesP(p)[0] - 450)}` : 'dorme sem despertador';
 function tarefaP(p, n) {
   const m = p.km > 30, h = p.km > 15, tr = ehTreinoP(p), larga = horaM(guardaP(p).h);
   if (n === 0) return `Largada às ${larga}. Hora por hora, está em A manhã da prova.`;
-  if (n === 1) return `${h ? `Pega o kit cedo e depois senta. ${m ? 'Janta o de sempre, sem salada nem fritura.' : 'Um prato a mais de arroz, macarrão ou batata, sem fritura.'}` : 'Come o de sempre.'} Prende o número na camiseta e deita até as ${deitaP(p)}.`;
+  if (n === 1) return `${h ? `Pega o kit cedo e depois senta. ${m ? 'Janta o de sempre, sem salada nem fritura.' : 'Um prato a mais de arroz, macarrão ou batata, sem fritura.'}` : 'Come o de sempre.'} Prende o número na camiseta e ${deitaP(p)}.`;
   if (tr) return '';
-  if (n === 2) return `${m ? 'Carboidrato em toda refeição, hoje e amanhã: arroz, macarrão, batata, pão, fruta. A faixa é de 8 a 12 g por kg de peso por dia.' : h ? 'Come normal, com arroz, macarrão ou pão em toda refeição.' : 'Come normal. Prova curta não pede comida a mais.'} Dorme cedo: a noite que conta é esta.`;
+  if (n === 2) return `${m ? `Carboidrato em toda refeição, ${DIAS[dsem(mais(p.data, -2))]} e ${DIAS[dsem(mais(p.data, -1))]}: arroz, macarrão, batata, pão, fruta. A faixa é de 8 a 12 g por kg de peso por dia.` : h ? 'Come normal, com arroz, macarrão ou pão em toda refeição.' : 'Come normal. Prova curta não pede comida a mais.'} Dorme cedo: a noite que conta é esta.`;
   if (n === 3) return `Separa a roupa e lava. Se for viajar, o tênis${h ? ' e o gel vão' : ' vai'} na mala de mão.`;
   if (n === 4) return `Olha o percurso: onde tem água e onde sobe.${m ? ' Marca o posto mais perto de cada gel.' : ''}`;
-  if (n === 5) return `Corta as unhas do pé hoje, não na véspera.${h ? ' Confere se o tênis é o mesmo dos longões.' : ''}`;
+  if (n === 5) return `Corta as unhas do pé. Se machucar, ainda dá tempo de sarar.${h ? ' Confere se o tênis é o mesmo dos longões.' : ''}`;
   if (n === 6) return 'Nada de força nem treino a mais. O que faltou não entra mais, e agora só cansa.';
   return '';
 }
 const semanaP = p => Array.from({length: 7}, (_, i) => { const n = 6 - i, d = mais(p.data, -n), x = pl.dias[d], v = x && !x.foi && !x.perdeu ? x : null; return {n, d, x: v, t: tarefaP(p, n)}; });
-function blocoSemana(p) { return `<ol class="passos semana-p">${semanaP(p).map(({n, d, x, t}) => `<li class="${n ? x ? 'f' : '' : 'f fim'}"><b>${maiuscula(DIAS[dsem(d)])} ${dt(d).getDate()}: ${!n ? 'prova' : x ? esc(minusc(titulo(x))) + (x.sub && x.tipo !== 'leve' ? ` ${esc(x.sub)}` : '') : 'folga'}</b>${t ? `<span>${t}</span>` : ''}</li>`).join('')}</ol>`; }
+function blocoSemana(p) { return `<ol class="passos semana-p" data-vivo="semana">${semanaP(p).map(({n, d, x, t}) => `<li class="${n ? x ? 'f' : '' : 'f fim'}"><b>${maiuscula(DIAS[dsem(d)])} ${dt(d).getDate()}: ${!n ? 'prova' : x ? esc(minusc(titulo(x))) + (x.sub && x.tipo !== 'leve' ? ` ${esc(x.sub)}` : '') : 'folga'}</b>${t ? `<span>${t}</span>` : ''}</li>`).join('')}</ol>`; }
 
 /* ---------- a manhã, hora por hora ---------- */
 function manhaP(p) {
-  const h = guardaP(p).h, [a, b, c, q, e] = antesP(p), long = p.km > 15, m = p.km > 30, tr = ehTreinoP(p), T = tr ? pl.r ? leveMedio(pl.r) * p.km : 0 : alvoP(p), R1 = T && !tr ? ritmoP(p.km, T) : null, cedo = h - a < 660, l = [];
-  l.push([h - a, cedo ? 'Acorda e come' : 'Última refeição', long ? `Pão com geleia, banana, café se você já toma: o mesmo dos longões. A faixa é de 1 a 4 g de carboidrato por kg de peso.` : 'Pouco e simples: pão com geleia ou uma banana.']);
+  const h = guardaP(p).h, [a, b, c, q, e] = antesP(p), long = p.km > 15, m = p.km > 30, tr = ehTreinoP(p), T = tr ? pl.r ? leveMedio(pl.r) * p.km : 0 : alvoP(p), R1 = T && !tr ? ritmoP(p.km, T) : null, l = [];
+  l.push([h - a, cedoP(p) ? 'Acorda e come' : 'Última refeição', long ? `Pão com geleia, banana, café se você já toma: o mesmo dos longões. A faixa é de 1 a 4 g de carboidrato por kg de peso.` : 'Pouco e simples: pão com geleia ou uma banana.']);
   if (long) l.push([h - b, 'Água', 'De 300 a 600 ml, aos poucos. Daí até a largada, só uns goles.']);
   l.push([h - c, 'Chega no lugar', 'Guarda-volumes e banheiro têm fila.']);
   l.push([h - q, 'Aquece', tr ? '5 min de trote. O resto vem na prova.' : m ? '5 min de trote. Numa maratona, os primeiros km terminam o serviço.' : long ? '10 min de trote e 2 retas de 20 s.' : 'De 10 a 15 min de trote e 4 retas de 20 s. Não deixa esfriar.']);
@@ -97,16 +97,35 @@ function manhaP(p) {
 }
 function blocoManha(p) {
   const h = guardaP(p).h;
-  return `<div class="feito"><strong>Largada</strong><button class="mm" data-a="largada" data-n="-15" aria-label="Largada 15 min mais cedo" ${h <= 240 ? 'disabled' : ''}>−</button><output>${horaM(h)}</output><button class="mm" data-a="largada" data-n="15" aria-label="Largada 15 min mais tarde" ${h >= 1260 ? 'disabled' : ''}>+</button></div><ol class="passos manha">${manhaP(p).map(([m, t, s, c = '']) => `<li class="${c}"><i>${horaM(/f/.test(c) ? m : perto5(m))}</i><b>${t}</b>${s ? `<span>${s}</span>` : ''}</li>`).join('')}</ol>`;
+  return `<div class="feito"><strong>Largada</strong><button class="mm" data-a="largada" data-n="-15" aria-label="Largada 15 min mais cedo" ${h <= 240 ? 'disabled' : ''}>−</button><output data-vivo="o-larga">${horaM(h)}</output><button class="mm" data-a="largada" data-n="15" aria-label="Largada 15 min mais tarde" ${h >= 1260 ? 'disabled' : ''}>+</button></div><ol class="passos manha" data-vivo="manha">${manhaP(p).map(([m, t, s, c = '']) => `<li class="${c}"><i>${horaM(/f/.test(c) ? m : perto5(m))}</i><b>${t}</b>${s ? `<span>${s}</span>` : ''}</li>`).join('')}</ol>`;
 }
 
 /* ---------- o que levar ---------- */
 function malaP(p) {
-  const long = p.km > 15, T = alvoP(p), g = T && !ehTreinoP(p) ? geisP(T).length : long ? geisP(p.km * 380).length : 0, ba = /Buenos Aires/.test(p.nome) || naLista(p)?.cidade === 'Buenos Aires', tr = ehTreinoP(p);
-  return [['numero', 'Número e 4 alfinetes'], !tr && ['chip', 'Chip, se vier solto no kit'], ['tenis', long ? 'O tênis dos longões' : 'Tênis que você já usa'], ['meia', long ? 'Meia que já correu longe' : 'Meia já usada'], ['roupa', 'Camiseta e short já testados'], g && ['gel', `${g} ${g > 1 ? 'géis' : 'gel'}, e mais 1 de reserva`], ['relogio', 'Relógio carregado'], long && ['vaselina', 'Vaselina na virilha, na axila e no mamilo'], long && ['sol', 'Protetor solar e boné'], !tr && ['blusa', 'Blusa velha pra espera da largada'], ['doc', ba ? 'RG ou passaporte. Pra Argentina, CNH não serve' : 'Documento com foto'], !tr && ['seca', 'Roupa seca e chinelo pra depois']].filter(Boolean);
+  const long = p.km > 15, T = alvoP(p), tr = ehTreinoP(p), g = pl.r ? geisP(tr ? leveMedio(pl.r) * p.km : T).length : long ? -1 : 0, ba = /Buenos Aires/.test(p.nome) || naLista(p)?.cidade === 'Buenos Aires';
+  return [['numero', 'Número e 4 alfinetes'], !tr && ['chip', 'Chip, se vier solto no kit'], ['tenis', long ? 'O tênis dos longões' : 'Tênis que você já usa'], ['meia', long ? 'Meia que já correu longe' : 'Meia já usada'], ['roupa', 'Camiseta e short já testados'], g && ['gel', g < 0 ? 'Um gel pra cada 30 min de prova, e mais 1' : `${g} ${g > 1 ? 'géis' : 'gel'}, e mais 1 de reserva`], ['relogio', 'Relógio carregado'], long && ['vaselina', 'Vaselina na virilha, na axila e no mamilo'], long && ['sol', 'Protetor solar e boné'], !tr && ['blusa', 'Blusa velha pra espera da largada'], ['doc', ba ? 'RG ou passaporte. Pra Argentina, CNH não serve' : 'Documento com foto'], !tr && ['seca', 'Roupa seca e chinelo pra depois']].filter(Boolean);
 }
-function blocoMala(p) { const l = guardaP(p).l; return `<ul class="mala">${malaP(p).map(([k, t]) => `<li><button role="checkbox" aria-checked="${l.includes(k)}" data-a="mala" data-x="${k}"><i>${OK}</i><span>${t}</span></button></li>`).join('')}</ul>`; }
+function blocoMala(p) { const l = guardaP(p).l; return `<ul class="mala" data-vivo="mala">${malaP(p).map(([k, t]) => `<li><button role="checkbox" aria-checked="${l.includes(k)}" data-a="mala" data-x="${k}"><i>${OK}</i><span>${t}</span></button></li>`).join('')}</ul>`; }
 const contaMala = p => { const t = malaP(p), n = t.filter(([k]) => guardaP(p).l.includes(k)).length; return n ? n === t.length ? 'Tudo separado' : `${n} de ${t.length} separados` : `${t.length} coisas`; };
+
+/* ---------- depois dela ---------- */
+/* a perna leva dias, e quantos dias depende da distância. se o plano segue, é ele que diz */
+function depoisP(p) {
+  const n = entre(p.data, hoje), m = p.km > 30, h = p.km > 15, fim = m ? 21 : h ? 10 : 5; if (n > fim + 7) return '';
+  const px = Object.keys(pl.dias).filter(d => d > p.data && d >= hoje && vivoEm(d)).sort()[0], x = pl.dias[px];
+  if (x) return n > 7 ? '' : `<h2>E agora</h2><p>O plano já conta com esta prova. A próxima corrida é ${/^(hoje|amanhã)$/.test(quando(px)) ? quando(px) : `${DIAS[dsem(px)]}, ${porExtenso(px)}`}: ${esc(minusc(titulo(x)))}.</p>`;
+  const l = corridasD().filter(d => d < mais(p.data, -13) && d >= mais(p.data, -55)), meia = Math.round(l.reduce((s, d) => s + E.feitos[d].km, 0) / 12);
+  const L = m ? [[0, 'Anda uns 10 min antes de sentar. Come e bebe em até 1 hora.'], [4, 'Sem corrida. Caminhar 20 min solta a perna. Descer escada dói por uns dias, e passa.'], [10, 'Se andar já não dói, trote de 20 a 30 min, dia sim, dia não.'], [fim, `Só leve${meia > 9 ? `, até uns ${meia} km por semana. É metade do que você vinha correndo.` : ', com metade do que você corria por semana.'}`]]
+    : h ? [[0, 'Anda uns 10 min antes de sentar. Come e bebe em até 1 hora.'], [3, 'Sem corrida. Caminhar 20 min solta a perna.'], [fim, 'Trote de 20 a 40 min, dia sim, dia não.']]
+      : [[0, 'Anda uns 10 min antes de sentar. Come normal.'], [2, 'Folga, ou trote bem leve de 20 a 30 min.'], [fim, 'Corrida leve, do tamanho que você já fazia.']];
+  const ja = L.findIndex(([a]) => n <= a);
+  return `<h2>Os próximos dias</h2><ol class="passos">${L.map(([a, t], i) => { const d = mais(p.data, a); return `<li class="${i === ja ? 'f' : ''}"><b>${a ? `Até ${DIAS[dsem(d)]}, ${porExtenso(d)}` : n ? 'No dia' : 'Hoje'}</b><span>${t}</span></li>`; }).join('')}<li class="${ja < 0 ? 'f' : ''}"><b>Depois</b><span>Treino forte de novo, se a perna já esqueceu da prova.</span></li></ol><p>Dor num ponto só, que piora ao andar ou não passa em uma semana, é caso de médico.</p>`;
+}
+/* no fim da linha ainda dá pra abrir o resultado, os próximos dias e tudo o que foi corrido */
+function linhasDoFim(p) {
+  const l = corridasD(); if (!l.length) return '';
+  return `<ul class="linhas">${faz(p.data) ? `<li><button data-a="prova" data-id="${esc(p.id)}"><span><b>Os próximos dias</b><small>Quando voltar a correr, e quanto</small></span>${SETA}</button></li>` : ''}<li><button data-v="viagem"><span><b>O que você correu</b><small>${l.length > 1 ? `As ${l.length} corridas, semana por semana` : 'A sua corrida'}</small></span>${SETA}</button></li></ul>`;
+}
 
 /* ---------- a página ---------- */
 function contagemP(p) { const n = entre(hoje, p.data); return n > 1 ? `Faltam ${n} dias.` : n === 1 ? 'É amanhã.' : n === 0 ? 'É hoje.' : `Foi há ${-n} ${n === -1 ? 'dia' : 'dias'}.`; }
@@ -117,22 +136,23 @@ function topoP(p) {
 function vProva() {
   const p = provaAberta(), r = pl.r, falta = entre(hoje, p.data), tr = ehTreinoP(p), c = naLista(p), site = p.site || c?.site, a = pl.alvo;
   let h = '';
-  if (falta < 0) {
+  /* já correu, ou já passou: a página vira o resultado */
+  if (falta < 0 || !falta && faz(p.data)) {
     const f = E.feitos[p.data], s = f?.seg || (E.cfg.marca?.em === p.data ? E.cfg.marca.seg : 0), G = alvoGuardado(p);
     h = f?.km ? `<h2 class="um">${s ? `Você fez em ${tempoP(s)}` : `Você correu ${num(f.km)} km`}</h2><p>${s ? `${pace(Math.round(s / p.km))} por km.${G ? ` O alvo era ${tempoP(G)}.` : ''}` : 'Não tem tempo marcado. No dia da prova dá pra pôr.'}</p>` : `<h2 class="um">Esta já passou</h2><p>${f?.nao ? 'Você marcou que não deu.' : 'Você ainda não marcou se correu.'}</p>`;
-    return topoP(p) + `<section class="papel">${h}<button class="vazio largo" data-dia="${p.data}">Abrir o dia da prova</button></section>`;
+    return topoP(p) + `<section class="papel">${h}<button class="vazio largo" data-dia="${p.data}">Abrir o dia da prova</button>${f?.km ? depoisP(p) : ''}</section>`;
   }
   if (tr) {
     const L = r && [r.leve[0] * p.km, r.leve[1] * p.km];
     h = `<h2 class="um">Esta é treino</h2><p>Fica ${entre(p.data, a.data)} dias antes ${esc(a.nome.replace(/^(\d)/, 'dos $1').replace(/^(Maratona|Meia)/, 'da $1').replace(/^(?!da |dos )/, 'da '))}. Entra no lugar do longão: corre leve e guarda a perna.</p>${L ? `<p>De ${pace(r.leve[0])} a ${pace(r.leve[1])} por km, dá de ${tempoP(Math.round(L[0] / 60) * 60)} a ${tempoP(Math.round(L[1] / 60) * 60)}.</p>` : ''}<h2>O que testar nela</h2><ul class="mudou"><li>O café da manhã, na mesma hora em que você vai comer na prova principal.</li>${p.km > 12 ? '<li>O gel, com a água do posto, sem parar de correr.</li>' : ''}<li>A roupa e o tênis, do começo ao fim. O que incomodar aqui, não vai.</li></ul>`;
   } else {
     const T = alvoP(p), t = Object.values(pl.dias).find(x => x.tipo === 'teste' && x.data >= hoje && x.data < p.data), e = T && ritmoP(p.km, T);
-    h = T ? `<div class="alvo"><div class="feito"><strong>Seu alvo</strong><button class="mm" data-a="alvo" data-n="-1" aria-label="Alvo mais rápido" ${T <= baseP(p) * .8 ? 'disabled' : ''}>−</button><output>${tempoP(T)}</output><button class="mm" data-a="alvo" data-n="1" aria-label="Alvo mais lento" ${T >= baseP(p) * 1.4 ? 'disabled' : ''}>+</button></div><p><b>${pace(Math.round(T / p.km))} por km.</b> ${dizAlvo(p)}</p>${T !== baseP(p) ? `<button class="texto" data-a="alvo" data-n="0">Voltar pra ${tempoP(baseP(p))}</button>` : ''}</div>`
+    h = T ? `<div class="alvo"><div class="feito"><strong>Seu alvo</strong><button class="mm" data-a="alvo" data-n="-1" aria-label="Alvo mais rápido" ${T <= baseP(p) * .8 ? 'disabled' : ''}>−</button><output data-vivo="o-alvo"${passoP(p) < 60 && T > 3400 ? ' class="lg"' : ''}>${tempoP(T)}</output><button class="mm" data-a="alvo" data-n="1" aria-label="Alvo mais lento" ${T >= baseP(p) * 1.4 ? 'disabled' : ''}>+</button></div><div data-vivo="alvo"><p><b>${pace(Math.round(T / p.km))} por km.</b> ${dizAlvo(p)}</p>${T !== baseP(p) ? `<button class="texto" data-a="alvo" data-n="0">Voltar pra ${tempoP(baseP(p))}</button>` : ''}</div></div>`
       : `<h2 class="um">O seu tempo</h2><p>${t ? `Sai do teste de 5 km, em ${porExtenso(t.data)}.` : 'Sai de um tempo seu.'} Se já tem um de 5 km pra cima, dos últimos meses, me conta e ele aparece aqui.</p><button class="vazio largo" data-a="mudar" data-t="Fiz 10 km em ">Contar um tempo</button>`;
-    h += `<h2>Estação por estação</h2>${e ? '' : '<p class="mudo">Sem ritmo medido, vai pelo esforço.</p>'}${linhaP(p)}${comidaP(p)}`;
+    h += `<h2>Estação por estação</h2>${e ? '' : '<p class="mudo">Sem ritmo medido, vai pelo esforço.</p>'}${linhaP(p)}<div class="comida-p" data-vivo="comida">${comidaP(p)}</div>`;
   }
   const S = semanaP(p), n = S.filter(q => q.x && q.n).length, km = S.reduce((s, q) => s + (q.x && q.n ? q.x.km : 0), 0), g = guardaP(p), [an] = antesP(p);
-  return topoP(p) + `<section class="papel">${h}<div class="dobras">${tr ? '' : dobraH('psem', 'A semana da prova', n ? `${n} ${n > 1 ? 'corridas curtas' : 'corrida curta'}, ${num(Math.round(km))} km, e o que fazer em cada dia` : 'O que fazer em cada dia', blocoSemana(p), falta < 14)}${dobraH('pman', 'A manhã da prova', `${g.h - an < 660 ? 'Acorda' : 'Come'} às ${horaM(g.h - an)}, larga às ${horaM(g.h)}`, blocoManha(p), falta < 4)}${dobraH('pmala', 'O que levar', `<span id="mala-n">${contaMala(p)}</span>`, blocoMala(p), falta < 7)}</div>${site ? `<ul class="linhas"><li><a href="${esc(site)}" target="_blank" rel="noopener"><span><b>Site oficial</b><small>Percurso, retirada do kit e horário da largada</small></span>${SETA}</a></li></ul>` : ''}</section>`;
+  return topoP(p) + `<section class="papel">${h}<div class="dobras">${tr ? '' : dobraH('psem', 'A semana da prova', n ? `Dia por dia: ${n} ${n > 1 ? 'corridas curtas' : 'corrida curta'}, ${num(Math.round(km))} km` : 'O que fazer em cada dia', blocoSemana(p), falta < 14)}${dobraH('pman', 'A manhã da prova', `<span data-vivo="pman">${cedoP(p) ? 'Acorda' : 'Come'} às ${horaM(g.h - an)}, larga às ${horaM(g.h)}</span>`, blocoManha(p), falta < 4)}${dobraH('pmala', 'O que levar', `<span id="mala-n">${contaMala(p)}</span>`, blocoMala(p), falta < 7)}</div>${site ? `<ul class="linhas"><li><a href="${esc(site)}" target="_blank" rel="noopener"><span><b>Site oficial</b><small>Percurso, retirada do kit e horário da largada</small></span>${SETA}</a></li></ul>` : ''}</section>`;
 }
 /* na semana da prova, Hoje também diz o que fazer */
 function linhaProvaPerto(d) {
@@ -144,17 +164,25 @@ function linhaProvaPerto(d) {
 function mexeAlvo(n) {
   const p = provaAberta(), b = baseP(p), k = chaveP(p), a = {...E.cfg.alvos}, T = n ? lim(alvoP(p) + n * passoP(p), Math.ceil(b * .8 / passoP(p)) * passoP(p), Math.floor(b * 1.4 / passoP(p)) * passoP(p)) : b;
   delete a[p.id]; if (T === b) delete a[k]; else a[k] = T; if (Object.keys(a).length) E.cfg.alvos = a; else delete E.cfg.alvos;
-  salva(); repintaP(`[data-a=alvo][data-n="${n || 1}"]`);
+  salva(); trocaP();
 }
-const repintaP = f => { const y = scrollY; pinta(); scrollTo(0, y); const e = $(f); (e && !e.disabled ? e : e?.parentElement.querySelector('.mm:not(:disabled)'))?.focus({preventScroll: true}); };
+/* troca só os pedaços que mudaram. o botão que a pessoa está apertando continua o mesmo, e o dedo não se perde */
+function trocaP() {
+  const nova = document.createElement('div'), foco = document.activeElement; nova.innerHTML = gruda(vProva());
+  for (const b of $$('[data-vivo]', nova)) { const a = $(`#tela [data-vivo="${b.dataset.vivo}"]`); if (!a) continue; if (a.tagName === 'OUTPUT') a.textContent = b.textContent; else a.replaceWith(b); }
+  for (const b of $$('.mm[data-a]', nova)) { const a = $(`#tela .mm[data-a="${b.dataset.a}"][data-n="${b.dataset.n}"]`); if (a) a.disabled = b.disabled; }
+  /* o botão de voltar pro de hoje some depois do toque: o foco vai pro vizinho */
+  if (foco && !foco.isConnected) $('#tela .alvo .mm')?.focus({preventScroll: true});
+}
 /* segurar o dedo no mais ou no menos anda mais rápido */
 let seguraP = 0, andouP = false;
 const soltaP = () => { clearInterval(seguraP); clearTimeout(seguraP); seguraP = 0; };
-document.addEventListener('pointerdown', e => { const b = e.target.closest?.('[data-a=alvo],[data-a=largada]'); if (!b || !+b.dataset.n || b.disabled) return; const {a, n} = b.dataset; soltaP(); andouP = false; seguraP = setTimeout(() => { andouP = true; seguraP = setInterval(() => { const q = $(`[data-a=${a}][data-n="${n}"]`); if (!q || q.disabled) return soltaP(); ACOES_P[a](q, true); }, 95); }, 420); });
-for (const e of ['pointerup', 'pointercancel', 'blur']) addEventListener(e, soltaP);
+document.addEventListener('pointerdown', e => { const b = e.target.closest?.('.mm[data-a=alvo],.mm[data-a=largada]'); if (!b || b.disabled) return; soltaP(); andouP = false; seguraP = setTimeout(() => { andouP = true; seguraP = setInterval(() => { if (!b.isConnected || b.disabled) return soltaP(); ACOES_P[b.dataset.a](b, true); }, 95); }, 420); });
+/* o clique que vem de soltar o dedo não conta. se o dedo saiu do botão, ele nem vem, e o próximo tem que valer */
+for (const e of ['pointerup', 'pointercancel', 'blur']) addEventListener(e, () => { soltaP(); if (andouP) setTimeout(() => { andouP = false; }, 400); });
 const ACOES_P = {
   prova: b => { provaId = b.dataset.id; abrePag('prova'); },
   alvo: (b, seguro) => { if (andouP && !seguro) { andouP = false; return; } mexeAlvo(+b.dataset.n); },
-  largada: (b, seguro) => { if (andouP && !seguro) { andouP = false; return; } const p = provaAberta(); poeP(p, {h: lim(guardaP(p).h + +b.dataset.n, 240, 1260)}); dobrasA.pman = true; repintaP(`[data-a=largada][data-n="${b.dataset.n}"]`); },
+  largada: (b, seguro) => { if (andouP && !seguro) { andouP = false; return; } const p = provaAberta(); poeP(p, {h: lim(guardaP(p).h + +b.dataset.n, 240, 1260)}); trocaP(); },
   mala: b => { const p = provaAberta(), k = b.dataset.x, l = guardaP(p).l, sim = !l.includes(k); poeP(p, {l: sim ? [...l, k] : l.filter(x => x !== k)}); b.setAttribute('aria-checked', sim); $('#mala-n').textContent = contaMala(p); }
 };
