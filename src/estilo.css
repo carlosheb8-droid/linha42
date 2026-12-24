@@ -1,5 +1,5 @@
 @font-face{font-family:Archivo;src:url(archivo.woff2) format("woff2");font-weight:400 800;font-stretch:100% 125%;font-display:swap}
-:root{--celeste:#7cbcea;--sol:#f6b40e;--tinta:#000;--mudo:#47535e;--cinza:#ebf1f6;--fio:#d3dde6;--lado:22px;--pe:env(safe-area-inset-bottom,0px)}
+:root{--celeste:#7cbcea;--sol:#f6b40e;--tinta:#000;--mudo:#47535e;--cinza:#ebf1f6;--fio:#d3dde6;--perigo:#b3261e;--lado:22px;--pe:env(safe-area-inset-bottom,0px)}
 *{box-sizing:border-box;margin:0;padding:0}
 html{background:var(--celeste);color:var(--tinta);font:400 17px/1.42 Archivo,system-ui,sans-serif;-webkit-text-size-adjust:100%;-webkit-tap-highlight-color:transparent;overscroll-behavior-y:none}
 body{max-width:520px;min-height:100dvh;margin:0 auto;background:#fff;overflow-x:clip;-webkit-touch-callout:none}
@@ -175,7 +175,7 @@ h2{font-size:23px;line-height:1.12;letter-spacing:-.015em}
 
 /* plano */
 .caminho{padding-bottom:16px}
-.caminho h1{font-size:clamp(29px,9.2vw,46px)}
+.caminho h1{font-size:clamp(28px,8.6vw,44px)}
 .caminho>.texto{margin-top:4px}
 .caminho .prazo{margin-top:10px;font-size:18px;line-height:1.35;text-wrap:pretty}
 .trilho{position:relative;margin-top:26px;touch-action:pan-y;user-select:none;-webkit-user-select:none}
@@ -206,6 +206,9 @@ h2{font-size:23px;line-height:1.12;letter-spacing:-.015em}
 #folha{width:100%;max-width:520px;height:calc(100dvh - 34px - env(safe-area-inset-top,0px));max-height:none;margin:auto auto 0;border:0;border-radius:24px 24px 0 0;background:#fff;color:#000;overflow:hidden}
 #folha::backdrop{background:rgba(0,20,40,.45)}
 #folha[open]{display:flex;flex-direction:column}
+#folha.curta{height:fit-content;max-height:calc(100dvh - 34px - env(safe-area-inset-top,0px))}
+.curta .f-corpo{flex:0 1 auto}
+.curta .f-corpo>.meio{margin-top:8px}
 @media(prefers-reduced-motion:no-preference){#folha[open]{animation:sobe .28s cubic-bezier(.2,.8,.2,1)}@keyframes sobe{from{transform:translateY(40%)}}}
 .f-corpo{flex:1;overflow-y:auto;overscroll-behavior:contain;padding:22px var(--lado) calc(28px + var(--pe))}
 .f-corpo>*+*{margin-top:16px}
@@ -235,27 +238,41 @@ textarea:focus-visible,input:focus-visible{outline:0;box-shadow:inset 0 0 0 2px 
 .f-pe{display:grid;gap:4px;padding:12px var(--lado) calc(12px + var(--pe));border-top:1px solid var(--fio);background:#fff}
 .f-pe .texto{justify-self:center}
 
-/* perguntas do começo */
-.conta-q:has(.trilho){position:sticky;z-index:3;top:calc(-1*var(--some,140px))}
-.conta-q{padding-bottom:18px;padding-top:max(58px,calc(env(safe-area-inset-top) + 40px))}
-.conta-q form{margin-top:16px}
-.conta-q textarea{background:#fff;font-size:18px;line-height:1.36}
-.conta-q .trilho{margin-top:18px}
-.conta-q .erro:empty{display:none}
-.conta-q .erro{margin-top:10px}
-.trilho.fraco rect{opacity:.42}
-.ou{font-weight:600;margin-bottom:-6px}
-.ficha{border-top:1px solid var(--fio)}
-.ficha li{border-bottom:1px solid var(--fio)}
-.ficha li>button{display:flex;align-items:center;gap:14px;width:100%;min-height:66px;padding:10px 0;text-align:left;line-height:1.25}
-.ficha i{flex:none;display:grid;place-items:center;width:24px;height:24px;border-radius:50%;background:#fff;box-shadow:inset 0 0 0 5px #000}
-.ficha .ok i{background:#000}
-.ficha i svg{width:13px;height:13px;fill:none;stroke:#fff;stroke-width:3;stroke-linecap:round;stroke-linejoin:round}
-.ficha b{display:block;font-weight:680;font-size:19px}
-.ficha small{display:block;font-size:15px;color:var(--mudo);margin-top:1px}
-.corpo{padding:4px 0 22px}
-.corpo>*+*{margin-top:16px}
-.corpo .numero .grande{font-size:46px}
+/* o começo: uma régua, e a linha que acompanha */
+.conta-q{padding-bottom:16px;padding-top:max(58px,calc(env(safe-area-inset-top) + 40px))}
+.quiz.conta-q h1{font-size:clamp(28px,9vw,40px)}
+.conta-q .trilho{margin-top:16px}
+.quiz2 .numero{margin-top:12px;min-height:58px}
+.quiz2 .numero+input{margin-top:4px}
+.quiz2 .linhas small,.quiz2 .linhas b{line-height:1.25}
+.numero .grande.zero{font-size:32px}
+.quiz2 .meio{margin-top:10px}
+.rotulo{font-weight:600;margin-bottom:8px}
+.fala-c+.erro:empty{display:none}
+@media(max-height:700px){.conta-q{padding-top:max(50px,calc(env(safe-area-inset-top) + 40px));padding-bottom:8px}.conta-q .trilho{margin-top:10px}.papel.quiz2{padding-top:18px}.quiz2 .numero{min-height:46px;margin-top:8px}.quiz2 .numero .grande{font-size:46px}.quiz2 .numero .grande.zero{font-size:30px}.papel.quiz2>.linhas{margin-top:12px}.quiz2 .linhas button{min-height:56px;padding:8px 0}}
+.escolhi{line-height:1.45}
+.escolhi .link{padding:6px 0;margin:-6px 0}
+
+/* configurações */
+.engr{flex:none;display:grid;place-items:center;width:44px;height:44px}
+.engr svg{width:27px;height:27px;fill:none;stroke:#000;stroke-width:2.1;stroke-linejoin:round}
+.campo>.engr+h1{text-wrap:wrap}
+.campo>.engr{float:right;margin:-5px -10px -10px 4px}
+.quando .engr{margin:-8px -10px -8px 0;align-self:center}
+.hoje .quando>span{margin-right:auto}
+.papel.cfg{background:var(--cinza)}
+.cfg h2{font-size:17px;font-stretch:100%;font-weight:650;letter-spacing:0}
+.papel.cfg>h2{margin-top:28px}
+.papel.cfg>h2:first-child{margin-top:0}
+.papel.cfg>h2+.grupo{margin-top:8px}
+.grupo{border:0;border-radius:18px;background:#fff;overflow:hidden}
+.grupo li{border:0;padding:0 16px}
+.grupo li+li button{box-shadow:0 -1px var(--fio)}
+.grupo button{min-height:60px}
+.papel.cfg>.grupo:last-child{margin-top:28px}
+.perigo{color:var(--perigo);justify-content:center}
+.cheio.apaga{background:var(--perigo)}
+
 .passo-topo{padding-bottom:20px}
 .passo-linha{position:relative;height:26px;margin:0 6px 20px 40px}
 .passo-linha::before{content:"";position:absolute;left:0;right:0;top:9.5px;height:7px;background:#000}

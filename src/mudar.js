@@ -22,7 +22,7 @@ const espaco = (p, alvo) => entre(p.data, alvo.data) / 7;
 const melhorNota = (p, alvo) => { const s = espaco(p, alvo); return s < 0 ? 40 : Math.abs(Math.min(s, 12) - (alvo.km > 30 ? 8 : 5)) + (p.real ? 0 : 1.5); };
 function melhorProva(ops, alvo) { const bom = p => p.nota ?? melhorNota(p, alvo); return ops.reduce((m, p, i) => bom(p) < bom(ops[m]) ? i : m, 0); }
 const notaDaProva = (p, alvo) => { const s = Math.round(espaco(p, alvo)); return s < 0 ? 'depois da prova principal' : s === 0 ? 'na mesma semana' : `${s} ${s === 1 ? 'semana' : 'semanas'} antes`; };
-function acertaLongo(c) { c.dias = [...new Set(c.dias)].sort((a, b) => a - b); if (!c.dias.includes(c.longo)) c.longo = c.dias.includes(6) ? 6 : c.dias.includes(5) ? 5 : c.dias[c.dias.length - 1]; }
+function acertaLongo(c) { delete c.auto; c.dias = [...new Set(c.dias)].sort((a, b) => a - b); if (!c.dias.includes(c.longo)) c.longo = c.dias.includes(6) ? 6 : c.dias.includes(5) ? 5 : c.dias[c.dias.length - 1]; }
 const semDoLongo = (pl, d) => pl.semanas.find(w => d >= w.seg && d <= w.dom)?.ses.find(x => x.tipo === 'longo');
 const soOuToda = (o, val) => ({campo: 'sempre', txt: '', ops: [[false, `Só ${DIAC[o.dia]}, ${curto(o.l[0])}`], [true, `${o.dia > 4 ? 'Todo' : 'Toda'} ${DIAS[o.dia]}`]], val});
 const PARA = {dor: 7, febre: 5, exausto: 1, alarme: 7};

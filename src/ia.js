@@ -418,4 +418,4 @@ async function comecoIA(txt, {signal} = {}) {
   return leJson(t);
 }
 /* o que dizer quando não dá */
-const FALHA_IA = {rede: 'Sem internet agora. O que é simples eu continuo resolvendo aqui mesmo.', cheio: 'A IA gratuita bateu no limite deste minuto. Tenta de novo daqui a pouco.', chave: 'O Google não aceitou a sua chave. Confere em Plano, Treinador.', selo: 'O Google não liberou a IA neste aparelho agora. Tenta de novo daqui a pouco.', demorou: 'Ela demorou demais. Tenta de novo.', erro: 'A IA não respondeu agora. Tenta de novo.'};
+const FALHA_IA = {rede: 'Sem internet agora. O que é simples eu continuo resolvendo aqui mesmo.', cheio: 'A IA gratuita bateu no limite deste minuto. Tenta de novo daqui a pouco.', chave: 'O Google não aceitou a sua chave. Confere nas configurações, em Treinador de IA.', selo: 'O Google não liberou a IA neste aparelho agora. Tenta de novo daqui a pouco.', demorou: 'Ela demorou demais. Tenta de novo.', erro: 'A IA não respondeu agora. Tenta de novo.'};

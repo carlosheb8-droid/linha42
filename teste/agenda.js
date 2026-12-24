@@ -9,7 +9,7 @@ const doPlano = async (q, h = '2026-12-24') => { const e = await est(q); return 
 const espera = async (x, n = 8) => { for (let i = 0; i < n; i++) { await x.passa(700); await x.p.waitForTimeout(90); } };
 async function novo(o = {}) { const x = await abre({falso: {}, instalado: true, quando: '2026-12-24T10:00:00', ...o}); x.S = await falso(x.p, o.falso || {}); await monta(x); return x; }
 async function liga(x) {
-  const p = x.p; await p.click('#barra [data-v=caminho]'); await p.click('.linhas [data-v=relogio]'); await p.click('[data-x=garmin]');
+  const p = x.p; await p.click('.engr'); await p.click('.linhas [data-v=relogio]'); await p.click('[data-x=garmin]');
   for (let i = 0; i < 4 && !(await p.locator('[data-a=jacopiei]').count()); i++) { if (await p.locator('[data-a=aqui]').count()) await p.click('[data-a=aqui]'); else await p.click('[data-a=rsegue]'); }
   await p.click('[data-a=jacopiei]'); await p.waitForTimeout(200); await p.fill('#k', 'abc123def456ghi789jkl'); await p.click('[data-a=liga]'); await espera(x);
 }
@@ -30,13 +30,13 @@ const cfg = async p => { const e = await est(p), {ajustes, fora, trocas, ...c} =
   /* sumiu um lá na frente: o botão põe de volta */
   const some = meus(x.S).find(v => v.start_date_local > '2027-04'); x.S.ev.splice(x.S.ev.indexOf(some), 1); await p.click('[data-a=confere]'); await espera(x); certo('o que sumiu volta', meus(x.S).some(v => v.external_id === some.external_id));
   /* muda o plano: a agenda inteira acompanha */
-  x.S.log.length = 0; await p.click('.volta'); await p.click('#barra [data-a=mudar]'); await toca(p, 'longão sempre no sábado'); await x.passa(1500); await p.click('[data-a=vale]'); await espera(x, 12);
+  x.S.log.length = 0; await p.click('.volta'); await p.click('.volta'); await p.click('#barra [data-a=mudar]'); await toca(p, 'longão sempre no sábado'); await x.passa(1500); await p.click('[data-a=vale]'); await espera(x, 12);
   l = meus(x.S); plano = await doPlano(p); certo('mudou o plano, mudou a agenda inteira', l.length === plano.length && plano.every(q => l.some(v => v.start_date_local.startsWith(q.data))), [l.length, plano.length]); certo('sem repetir', new Set(l.map(v => v.start_date_local)).size === l.length); certo('sem dezenas de chamadas', escreve(x.S).length < 24, escreve(x.S).length); certo('o de fora continua lá', x.S.ev.includes(alheio));
   /* ajustar um treino de daqui a dois meses */
   const longe = plano.find(q => q.data > '2027-02-20' && q.tipo === 'leve').data; await p.evaluate(d => { const b = document.createElement('button'); b.dataset.dia = d; document.body.append(b); b.click(); b.remove(); }, longe); await p.click('[data-a=ajustar]'); await p.click('#folha [data-a=livros]'); await p.click('#folha [data-k=livro][data-x=curtos]'); await p.click('.f-pe [data-a=fecha]'); await espera(x); certo('treino de daqui a dois meses: ajustou aqui, mudou lá', /x/.test(meus(x.S).find(v => v.start_date_local.startsWith(longe))?.name), meus(x.S).find(v => v.start_date_local.startsWith(longe))?.name);
   certo('sem erro', !x.erros.length, x.erros);
   /* desliga: sai tudo que é do app */
-  await p.click('#barra [data-v=caminho]'); await p.click('.linhas [data-v=relogio]'); await p.click('[data-a=desliga]'); await espera(x); certo('desligar limpa a agenda', !meus(x.S).length && x.S.ev.includes(alheio), meus(x.S).length); certo('e a chave', await p.evaluate(() => !localStorage.getItem('linha42-chave') && !localStorage.getItem('linha42-la'))); certo('sem erro ao desligar', !x.erros.length, x.erros); await x.b.close();
+  await p.click('.engr'); await p.click('.linhas [data-v=relogio]'); await p.click('[data-a=desliga]'); await espera(x); certo('desligar limpa a agenda', !meus(x.S).length && x.S.ev.includes(alheio), meus(x.S).length); certo('e a chave', await p.evaluate(() => !localStorage.getItem('linha42-chave') && !localStorage.getItem('linha42-la'))); certo('sem erro ao desligar', !x.erros.length, x.erros); await x.b.close();
 
   /* 2. o Intervals não aceita lote: vai um por um */
   x = await novo({falso: {semLote: true}}); await liga(x); await espera(x, 30); plano = await doPlano(x.p); certo('sem lote, vai um por um', meus(x.S).length === plano.length, [meus(x.S).length, plano.length]); certo('e a tela diz', /treinos até a prova estão na agenda/.test(await txt(x.p)), await txt(x.p, '.bom')); await x.b.close();

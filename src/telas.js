@@ -6,12 +6,13 @@ const faz = d => E.feitos[d] && !E.feitos[d].nao, furou = d => !!E.feitos[d]?.na
 const ate = p => /^Maratona de Buenos Aires$/.test(p.nome) ? 'Buenos Aires' : /^(\d)/.test(p.nome) ? `os ${p.nome}` : `a ${p.nome}`;
 const quando = d => d === hoje ? 'hoje' : d === mais(hoje, 1) ? 'amanhã' : d === mais(hoje, -1) ? 'ontem' : DIAS[dsem(d)];
 const maiuscula = t => t[0].toUpperCase() + t.slice(1);
+const ENGR = '<button class="engr" data-a="config" aria-label="Configurações"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10.2 4.9L10.3 2.2L13.7 2.2L13.8 4.9L15.7 5.7L17.7 3.9L20.1 6.3L18.3 8.3L19.1 10.2L21.8 10.3L21.8 13.7L19.1 13.8L18.3 15.7L20.1 17.7L17.7 20.1L15.7 18.3L13.8 19.1L13.7 21.8L10.3 21.8L10.2 19.1L8.3 18.3L6.3 20.1L3.9 17.7L5.7 15.7L4.9 13.8L2.2 13.7L2.2 10.3L4.9 10.2L5.7 8.3L3.9 6.3L6.3 3.9L8.3 5.7Z"/><circle cx="12" cy="12" r="2.9"/></svg></button>';
 
 /* ---------- abertura ---------- */
 const GLIFO = '<svg viewBox="0 0 46 20" aria-hidden="true"><path d="M0 10H36" stroke="#000" stroke-width="7"/><circle cx="35" cy="10" r="7.5" fill="#f6b40e" stroke="#000" stroke-width="4.5"/></svg>';
 function vAbre() {
   return `<section class="campo abre"><p class="marca">${GLIFO}Linha 42</p><h1>Do primeiro km até Buenos Aires</h1><p class="lead">Um plano de corrida que se refaz quando a sua semana muda, com um treinador de IA pra conversar.</p>
-  <div class="demo"><p class="diz" id="diz"></p><div class="trilho" id="demo"></div></div><button class="cheio largo" data-v="quiz">Montar meu plano</button><p class="rodape">Leva um minuto. Sem cadastro e sem pagar nada.</p></section>`;
+  <div class="demo"><p class="diz" id="diz"></p><div class="trilho" id="demo"></div></div><button class="cheio largo" data-v="quiz">Montar meu plano</button><p class="rodape">Uma pergunta só. Sem cadastro e sem pagar nada.</p></section>`;
 }
 function vDono() {
   const a = pl.alvo, n = Math.ceil(entre(hoje, a.data) / 7);
@@ -64,7 +65,7 @@ const caixaTempo = x => `<div class="pergunta"><p>${x.tipo === 'teste' ? 'Quanto
 function vHoje() {
   if (hoje > ultimaProva().data && dia > ultimaProva().data) return vChegou();
   const x = pl.dias[dia], f = E.feitos[dia], w = pl.semanas[dentro(dia)], fora = (E.cfg.fora || []).find(q => dia >= q.de && dia <= q.ate && !q.corre), q = dia === hoje ? semResposta() : null;
-  const data = maiuscula(`${DIAS[dsem(dia)]}, ${porExtenso(dia)}`), prox = Object.keys(pl.dias).filter(d => d > dia).sort()[0], topo = `<header class="campo hoje">${faixaSemana(semanaDe(dia))}<p class="quando"><span>${data}</span>${dia !== hoje ? '<button class="texto" data-a="agora">Voltar pra hoje</button>' : ''}</p>`;
+  const data = maiuscula(`${DIAS[dsem(dia)]}, ${porExtenso(dia)}`), prox = Object.keys(pl.dias).filter(d => d > dia).sort()[0], topo = `<header class="campo hoje">${faixaSemana(semanaDe(dia))}<p class="quando"><span>${data}</span>${dia !== hoje ? '<button class="texto" data-a="agora">Voltar pra hoje</button>' : ''}${ENGR}</p>`;
   let cima, baixo = '';
   if (x && !x.foi && !x.perdeu && !furou(dia)) {
     const r = comAlvo(x, resumo(x)), passos = passosDe(x);
@@ -109,10 +110,9 @@ function vChegou() {
 function vCaminho() {
   const a = pl.alvo, falta = entre(hoje, a.data), n = Math.ceil(falta / 7), i = semSel >= 0 ? semSel : Math.max(0, dentro(hoje)), t = falta < 0 ? 'Chegou' : falta === 0 ? 'É hoje' : falta < 14 ? `${falta} ${falta === 1 ? 'dia' : 'dias'} até ${esc(ate(a))}` : `${n} semanas até ${esc(ate(a))}`;
   const troca = (pl.nivel === 'nao' || pl.doZero) && a.km > 30 && falta > 30 ? `<button class="texto" data-a="meia">Ver com a meia no lugar</button>` : '';
-  return `<header class="campo caminho"><h1>${t}</h1><p class="prazo">${esc(falta > 21 ? prazo(pl) : falta > 1 ? 'Agora é descansar. O volume cai até a prova, e a perna volta.' : falta === 1 ? 'Separa a roupa, come o de sempre e dorme cedo.' : falta === 0 ? 'Tudo que dava pra fazer já está feito.' : 'O que vem agora é recuperação.')}</p>${troca}<div class="trilho" id="linha" aria-hidden="true"></div></header><section class="papel">${novinho ? '<button class="cheio largo" data-a="primeiro">Ver o primeiro treino</button>' : ''}<div id="sem">${semanaTxt(i)}</div>
+  return `<header class="campo caminho">${ENGR}<h1>${t}</h1><p class="prazo">${esc(falta > 21 ? prazo(pl) : falta > 1 ? 'Agora é descansar. O volume cai até a prova, e a perna volta.' : falta === 1 ? 'Separa a roupa, come o de sempre e dorme cedo.' : falta === 0 ? 'Tudo que dava pra fazer já está feito.' : 'O que vem agora é recuperação.')}</p>${troca}<div class="trilho" id="linha" aria-hidden="true"></div></header><section class="papel">${novinho ? `<button class="cheio largo" data-a="primeiro">Ver o primeiro treino</button>${E.cfg.auto ? `<p class="escolhi">Escolhi ${lista(E.cfg.dias.map(d => DIAS[d]))}, com o longão ${noDia(E.cfg.longo)}. <button class="link" data-a="qmuda" data-x="dias">Mudar os dias</button></p>` : ''}` : ''}<div id="sem">${semanaTxt(i)}</div>
   <h2>Provas no caminho</h2><ul class="linhas">${pl.provas.map(p => `<li><button data-a="prova" data-id="${esc(p.id)}"><i class="bola a"></i><span><b>${esc(p.nome)}</b><small>${porExtenso(p.data)} de ${p.data.slice(0, 4)}${p.id === a.id ? '' : modoDa(p, a) === 'treino' ? ', como treino' : ''}${alvoGuardado(p) && pl.r ? `, alvo ${tempoP(alvoP(p))}` : ''}</small></span>${SETA}</button></li>`).join('')}<li><button data-a="mudar" data-t="${esc(exemplos(E.cfg, pl).find(x => /^Quero uma/.test(x)) || '')}"><i class="bola"></i><span><b>Pôr outra prova</b></span></button></li></ul>
-  ${ritmosTxt()}${secaoForca()}<h2>Os treinos</h2><ul class="linhas"><li><button data-a="abrelivro"><span><b>Todos os treinos</b><small>Os clássicos, já no seu tamanho</small></span>${SETA}</button></li><li><button data-a="abreciencia"><span><b>Por que o plano é assim</b><small>O estudo por trás de cada regra</small></span>${SETA}</button></li></ul>
-  <h2>Ajustes</h2><ul class="linhas"><li><button data-a="abrejeito"><span><b>Do seu jeito</b><small>Volume, treino forte, longão, km ou minutos</small></span>${SETA}</button></li><li><button data-a="treinador"><span><b>Treinador</b><small>A IA, o que ela lembra de você e o limite de uso</small></span>${SETA}</button></li><li><button data-v="relogio"><b>Relógio</b><span class="fim">${ligado() ? (R.erro ? 'Parado' : 'Ligado') : 'Desligado'}</span></button></li><li><button data-a="refaz"><b>Mudar prova, dias ou ponto de partida</b></button></li><li><button data-v="feito"><b>Como isto foi feito</b></button></li><li><button data-a="apaga"><b>Apagar tudo</b></button></li></ul></section>`;
+  ${ritmosTxt()}${secaoForca()}<h2>Os treinos</h2><ul class="linhas"><li><button data-a="abrelivro"><span><b>Todos os treinos</b><small>Os clássicos, já no seu tamanho</small></span>${SETA}</button></li><li><button data-a="abreciencia"><span><b>Por que o plano é assim</b><small>O estudo por trás de cada regra</small></span>${SETA}</button></li></ul></section>`;
 }
 /* os ritmos, e o que eles valem hoje em cada distância */
 function ritmosTxt() {
@@ -137,15 +137,17 @@ function ligaDedo(el) {
   el.onpointerup = el.onpointercancel = () => { pega = false; };
 }
 
-function folhaApaga() { abreFolha(`<div class="f-corpo">${topoFolha('Apagar tudo?')}<p>O plano, o que você marcou e a ligação com o relógio saem deste aparelho. Não dá pra desfazer.</p><button class="cheio largo" data-a="apagamesmo">Apagar</button><button class="texto" data-a="fecha" style="display:block;margin:6px auto 0">Voltar</button></div>`); }
-
-/* ---------- como foi feito ---------- */
-const topoSimples = t => `<button class="volta" data-v="caminho" aria-label="Voltar">${VOLTA}</button><header class="campo quiz passo-topo" style="padding-top:max(54px,calc(env(safe-area-inset-top) + 36px))"><h1>${t}</h1></header>`;
-function vFeito() {
-  return topoSimples('Quem fez foi o Claude') + `<section class="papel"><p>O Claude escreveu o app inteiro: a conta dos treinos, as telas, a ligação com o relógio e os testes.</p>
-  <h2>A conta</h2><p>Os ritmos saem das fórmulas de Daniels e Gilbert, a partir de um tempo seu. O treino forte sai de uma biblioteca de 21 clássicos, e o tamanho de cada um vem do seu volume. O longão cresce no máximo 10% por vez, e o app avisa quando o prazo não dá pra isso. Uma semana em cada quatro é leve. A maratona ganha três semanas de descanso.</p>
-  <h2>A conferência</h2><p>@@CONFERE@@</p>
-  <h2>O treinador</h2><p>Pedido curto, tipo “só tenho 30 minutos”, o app resolve aqui no aparelho, na hora, com regras que o Claude escreveu. O resto vai pro Gemini, a IA do Google, junto com o seu plano. Ela conversa e propõe, mas quem mexe nos treinos é a conta do app, que não deixa passar exagero. Você sempre vê o que mudou, e tudo tem volta.</p>
-  <h2>De onde vem</h2><p>Cada regra do plano tem um estudo do lado: de 158 mil maratonistas, da USP, de universidades americanas.</p><ul class="linhas"><li><button data-a="abreciencia"><b>Por que o plano é assim</b>${SETA}</button></li></ul>
-  <p class="mudo">Este app não é médico nem treinador. Dor que não passa, tontura ou aperto no peito é pra procurar um.</p></section>`;
+/* ---------- configurações: tudo que se muda uma vez e esquece ---------- */
+const linhaCfg = (a, t, v = '') => `<li><button ${a}><span><b>${t}</b>${v ? `<small>${v}</small>` : ''}</span>${SETA}</button></li>`;
+function vConfig() {
+  const c = E.cfg, a = pl.alvo, g = c.gosto || {}, jeito = [c.ajuste > 0 && 'mais volume', c.ajuste < 0 && 'menos volume', g.fortes != null && ['sem treino forte', 'um treino forte por semana', 'dois treinos fortes por semana'][g.fortes], g.tipo && `mais ${g.tipo}`, g.teto && `longão até ${g.teto} km`, g.medida && 'em minutos'].filter(Boolean);
+  return topoSimples('Configurações') + `<section class="papel cfg">
+  <h2>Seu plano</h2><ul class="linhas grupo">${linhaCfg('data-a="qmuda" data-x="prova"', 'Prova', `${esc(a.nome)}, ${porExtenso(a.data)}`)}${linhaCfg('data-a="qmuda" data-x="dias"', 'Dias de corrida', `${diasTxt(c.dias)}, longão ${noDia(c.longo)}`)}${linhaCfg('data-a="qmuda" data-x="tempo"', 'Tempo recente', c.marca ? tempoTxt(c.marca) : 'Nenhum ainda')}${linhaCfg('data-a="qmuda" data-x="vol"', 'Quanto você corre', `Começou com ${c.vol ? `${num(c.vol)} km por semana` : 'caminhada e corrida'}`)}${linhaCfg('data-a="abrejeito"', 'Do seu jeito', jeito.length ? maiuscula(lista(jeito)) : 'Volume, treino forte e longão')}</ul>
+  <h2>App</h2><ul class="linhas grupo">${linhaCfg('data-v="relogio"', 'Relógio', ligado() ? (R.erro ? 'Parado' : 'Ligado') : 'Desligado')}${linhaCfg('data-a="treinador"', 'Treinador de IA', 'O que ele lembra de você e o limite de uso')}${podeInstalar() ? linhaCfg('data-a="instala"', 'Pôr na tela de início', 'Abre como app') : ''}</ul>
+  <h2>Sobre</h2><ul class="linhas grupo">${linhaCfg('data-a="abreciencia"', 'Por que o plano é assim')}${linhaCfg('data-a="comofoi"', 'Como o app foi feito')}</ul>
+  <ul class="linhas grupo"><li><button class="perigo" data-a="apaga"><b>Apagar tudo</b></button></li></ul></section>`;
 }
+function folhaApaga() { abreFolha(`<div class="f-corpo">${topoFolha('Apagar tudo?')}<p>O plano, as corridas que você marcou e a ligação com o relógio saem deste aparelho. Não dá pra desfazer.</p><button class="cheio largo apaga" data-a="apagamesmo">Apagar tudo</button><button class="texto meio" data-a="fecha">Cancelar</button></div>`, true); }
+function folhaComoFoi() { abreFolha(`<div class="f-corpo">${topoFolha('Feito pelo Claude')}<p>O Claude escreveu o app inteiro: a conta dos treinos, as telas e a ligação com o relógio.</p><p>Quem conversa com você é o Gemini, do Google. Ele sugere, o app confere antes de mexer no plano, e tudo tem volta.</p><p class="mudo">Não substitui médico nem treinador. Dor que não passa, tontura ou aperto no peito é pra procurar um.</p></div>`, true); }
+
+const topoSimples = t => `<button class="volta" data-a="volta" aria-label="Voltar">${VOLTA}</button><header class="campo quiz passo-topo pag"><h1>${t}</h1></header>`;

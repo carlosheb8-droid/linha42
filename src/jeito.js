@@ -1,11 +1,10 @@
 /* jeito.js: como fazer o treino de um dia, e o que comer antes dele. Cada linha sai dos números do próprio treino */
 
 /* ---------- as páginas de dentro abrem por cima, e a volta cai no mesmo lugar ---------- */
-let pagDe = null;
-const PAGS = /^(prova|forca|livro|ciencia)$/;
-function abrePag(v) { if (!PAGS.test(vista)) pagDe = {v: vista, y: scrollY, dia, sem: semSel}; vai(v); }
+let pilha = [];
+const abrePag = v => vai(v);
 function voltaPag() {
-  const o = pagDe || {v: 'caminho', y: 0}; pagDe = null; vai(o.v);
+  const o = pilha.pop() || {v: E.cfg ? 'caminho' : 'abre', y: 0}; vai(o.v, true);
   if (o.v === 'hoje' && o.dia !== dia) { dia = o.dia; pinta(); } if (o.v === 'caminho' && o.sem >= 0) mostraSemana(o.sem);
   scrollTo(0, o.y);
 }
@@ -286,6 +285,5 @@ function linhasHoje() {
   l.push(linhaForca(dia)); return l.join('');
 }
 const ACOES_C = {
-  voltac: voltaPag,
   falta: b => { faltaS = +b.dataset.n; dobrasA.sair = true; const y = scrollY; pinta(); scrollTo(0, y); $(`[data-a=falta][data-n="${faltaS}"]`)?.focus({preventScroll: true}); }
 };

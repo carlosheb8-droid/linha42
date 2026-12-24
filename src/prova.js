@@ -131,7 +131,7 @@ function linhasDoFim(p) {
 function contagemP(p) { const n = entre(hoje, p.data); return n > 1 ? `Faltam ${n} dias.` : n === 1 ? 'É amanhã.' : n === 0 ? 'É hoje.' : `Foi há ${-n} ${n === -1 ? 'dia' : 'dias'}.`; }
 function topoP(p) {
   const c = naLista(p), W = largura(), t = lim(entre(E.cfg.inicio, hoje) / Math.max(1, entre(E.cfg.inicio, p.data)), 0, 1), D = cidadeDa(p) || [0, '', 'chegada'];
-  return `<button class="volta" data-a="voltac" aria-label="Voltar">${VOLTA}</button><header class="campo quiz pag prova-t"><h1>${esc(p.nome)}</h1><p class="sub">${maiuscula(DIAS[dsem(p.data)])}, ${porExtenso(p.data)}${c && !p.nome.includes(c.cidade) && !/Rio/.test(p.nome) ? `, em ${c.cidade}` : ''}. ${contagemP(p)}</p><div class="cena-p">${cenaSVG(['', '', ''], D, t, W, 128, true)}</div></header>`;
+  return `<button class="volta" data-a="volta" aria-label="Voltar">${VOLTA}</button><header class="campo quiz pag prova-t"><h1>${esc(p.nome)}</h1><p class="sub">${maiuscula(DIAS[dsem(p.data)])}, ${porExtenso(p.data)}${c && !p.nome.includes(c.cidade) && !/Rio/.test(p.nome) ? `, em ${c.cidade}` : ''}. ${contagemP(p)}</p><div class="cena-p">${cenaSVG(['', '', ''], D, t, W, 128, true)}</div></header>`;
 }
 function vProva() {
   const p = provaAberta(), r = pl.r, falta = entre(hoje, p.data), tr = ehTreinoP(p), c = naLista(p), site = p.site || c?.site, a = pl.alvo;

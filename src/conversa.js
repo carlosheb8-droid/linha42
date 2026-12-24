@@ -2,7 +2,7 @@
    O que muda um dia já vale, com volta. O que mexe no plano inteiro mostra o antes e o depois, e espera o sim */
 let M = null, PP = null, indoIA = null;
 const topoFolha = t => `<div class="f-topo"><h2 id="f-h" tabindex="-1">${t}</h2><button class="fecha" data-a="fecha" aria-label="Fechar">${XIS}</button></div>`;
-function abreFolha(h) { const f = $('#folha'); f.innerHTML = h; if (!f.open) f.showModal(); f.scrollTop = 0; }
+function abreFolha(h, curta) { const f = $('#folha'); f.classList.toggle('curta', !!curta); f.innerHTML = h; if (!f.open) f.showModal(); f.scrollTop = 0; }
 function fecha() { calaVoz(); indoIA?.abort(); indoIA = null; const f = $('#folha'); if (f.open) f.close(); M = null; T = null; document.activeElement?.blur?.(); }
 
 /* ---------- voz ---------- */

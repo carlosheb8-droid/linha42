@@ -35,7 +35,7 @@ function diaDoLivro(id) {
 const passosH = x => `<ol class="passos">${passosDe(x).map(([a, b, c]) => `<li class="${c ? 'f' : ''}"><b>${esc(a)}</b>${b ? `<span>${esc(b)}</span>` : ''}</li>`).join('')}</ol>`;
 function vLivro() {
   const n = GRUPO_L.reduce((a, [, l]) => a + l.length, 0);
-  return `<button class="volta" data-a="voltac" aria-label="Voltar">${VOLTA}</button><header class="campo quiz passo-topo pag"><h1>Treinos</h1><p class="sub">Os clássicos de meia e maratona, já no tamanho do seu volume${pl.r ? ' e no seu ritmo' : ''}.</p></header><section class="papel">${GRUPO_L.map(([g, ids]) => {
+  return `<button class="volta" data-a="volta" aria-label="Voltar">${VOLTA}</button><header class="campo quiz passo-topo pag"><h1>Treinos</h1><p class="sub">Os clássicos de meia e maratona, já no tamanho do seu volume${pl.r ? ' e no seu ritmo' : ''}.</p></header><section class="papel">${GRUPO_L.map(([g, ids]) => {
     const l = ids.map(id => [id, diaDoLivro(id)]).filter(([id, d]) => d && serveL(id, d)); if (!l.length) return '';
     return `<h2>${g}</h2><div class="dobras">${l.map(([id, d]) => { const x = comoFica(id, d), t = LIVRO[id], ja = JSON.stringify(x.passos) === JSON.stringify(pl.dias[d].passos), q = quando(d), dq = /^(hoje|amanhã)$/.test(q) ? q : emDiaF(d); return dobraH('l-' + id, t.nome, t.longo ? maiuscula(resumo(x).sub) : `${esc(titulo(x))}, ${comHora(minT(x))}`, `${x.passos.length > 1 ? perfil(x) : ''}${passosH(x)}<p>${maiuscula(t.pra)}.</p>${ja ? `<p class="mudo">É o treino de ${q}.</p>` : `<button class="vazio largo" data-a="poe" data-x="${id}" data-d="${d}">Fazer ${dq}</button>`}`); }).join('')}</div>`;
   }).join('')}<p class="mudo">Pôr um treino daqui no plano troca o que estava naquele dia, e dá pra desfazer. O que cansa mais ou menos continua na conta do app.</p></section>`;
@@ -43,7 +43,7 @@ function vLivro() {
 function poeDoLivro(b) {
   const id = b.dataset.x, d = b.dataset.d; guardaAntes(`${LIVRO[id].nome} ${/^(hoje|amanhã)$/.test(quando(d)) ? quando(d) : emDiaF(d)}`, E.cfg, E.feitos);
   E.cfg.ajustes = {...E.cfg.ajustes, [d]: somaAjuste(E.cfg.ajustes?.[d], {livro: id})}; E.ultima.pos.cfg = copia(E.cfg);
-  calcula(); salva(); marcaEnvio(); pagDe = null; dia = d; vista = 'hoje'; pinta(); scrollTo(0, 0); avisa(`Pronto. ${maiuscula(quando(d))} agora tem ${minusc(titulo(pl.dias[d]))}.`);
+  calcula(); salva(); marcaEnvio(); pilha = []; dia = d; vista = 'hoje'; pinta(); scrollTo(0, 0); avisa(`Pronto. ${maiuscula(quando(d))} agora tem ${minusc(titulo(pl.dias[d]))}.`);
 }
 
 /* ---------- de onde vem o plano ---------- */
@@ -64,7 +64,7 @@ function regrasC() {
   ];
 }
 function vCiencia() {
-  return `<button class="volta" data-a="voltac" aria-label="Voltar">${VOLTA}</button><header class="campo quiz passo-topo pag"><h1>Por que o plano é assim</h1><p class="sub">O que ele faz, e o estudo por trás de cada regra.</p></header><section class="papel"><div class="dobras">${regrasC().map(([t, s, ps, l], i) => dobraH('c-' + i, t, esc(s), `${ps.map(p => `<p>${esc(p)}</p>`).join('')}<ul class="fontes">${l.map(([n, u]) => `<li><a href="${u}" target="_blank" rel="noopener">${esc(n)}</a></li>`).join('')}</ul>`, !i)).join('')}</div>
+  return `<button class="volta" data-a="volta" aria-label="Voltar">${VOLTA}</button><header class="campo quiz passo-topo pag"><h1>Por que o plano é assim</h1><p class="sub">O que ele faz, e o estudo por trás de cada regra.</p></header><section class="papel"><div class="dobras">${regrasC().map(([t, s, ps, l], i) => dobraH('c-' + i, t, esc(s), `${ps.map(p => `<p>${esc(p)}</p>`).join('')}<ul class="fontes">${l.map(([n, u]) => `<li><a href="${u}" target="_blank" rel="noopener">${esc(n)}</a></li>`).join('')}</ul>`, !i)).join('')}</div>
   <h2>O que nenhum estudo diz</h2><p>Se vai funcionar em você. Eles olham milhares de pessoas e mostram a tendência, não a garantia. Por isso o plano muda com o que você corre e com o que você conta.</p><p class="mudo">Nada aqui substitui médico, fisioterapeuta ou treinador. Dor que muda a passada, tontura ou aperto no peito é pra parar e procurar um.</p></section>`;
 }
 const ACOES_T = {livros: () => { T.todos = true; pintaTreino(); }, poe: poeDoLivro, abrelivro: () => abrePag('livro'), abreciencia: () => abrePag('ciencia')};

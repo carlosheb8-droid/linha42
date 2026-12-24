@@ -27,6 +27,7 @@ function limpaCfg(c) {
   const provas = c.provas.filter(p => p && ehData(p.data) && p.data >= c.inicio && +p.km >= 1 && +p.km <= 100).slice(0, 12).map((p, i) => ({id: `p${i}-${p.data}`, nome: String(p.nome || 'Prova').slice(0, 60), data: p.data, km: +p.km, ...(p.alvo && {alvo: true}), ...((p.modo === 'treino' || p.modo === 'valendo') && {modo: p.modo})}));
   if (dias.length < 3 || dias.length > 6 || !provas.length || provas.some(p => entre(c.inicio, p.data) > 800)) return null;
   const o = {inicio: c.inicio, dias, longo: dias.includes(c.longo) ? c.longo : dias[dias.length - 1], vol: nr(c.vol, 0, 160, 0), maior: nr(c.maior, 0, 60, 0), marca: null, provas, fora: [], trocas: [], extra: {}, ajuste: Math.round(nr(c.ajuste, -2, 2, 0))};
+  if (c.auto === true) o.auto = true;
   if (c.marca && +c.marca.km >= 1.5 && +c.marca.seg > 200) o.marca = {km: nr(c.marca.km, 1.5, 100, 5), seg: nr(c.marca.seg, 200, 60000, 1800), ...(ehData(c.marca.em) && {em: c.marca.em})};
   for (const f of Array.isArray(c.fora) ? c.fora.slice(0, 60) : []) if (f && ehData(f.de) && ehData(f.ate) && f.de <= f.ate) o.fora.push({de: f.de, ate: f.ate, motivo: String(f.motivo || 'folga').slice(0, 12), ...(f.corre && {corre: true})});
   for (const t of Array.isArray(c.trocas) ? c.trocas.slice(0, 200) : []) if (Array.isArray(t) && ehData(t[0]) && ehData(t[1])) o.trocas.push([t[0], t[1]]);

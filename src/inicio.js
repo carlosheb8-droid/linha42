@@ -1,5 +1,5 @@
 /* inicio.js: liga tudo */
-const VISTAS = {abre: vAbre, dono: vDono, quiz: vQuiz, hoje: vHoje, viagem: vViagem, caminho: vCaminho, relogio: vRelogio, feito: vFeito, prova: vProva, forca: vForca, livro: vLivro, ciencia: vCiencia}, SUB = /^(relogio|feito|quiz|prova|forca|livro|ciencia)$/;
+const VISTAS = {abre: vAbre, dono: vDono, quiz: vQuiz, hoje: vHoje, viagem: vViagem, caminho: vCaminho, relogio: vRelogio, config: vConfig, prova: vProva, forca: vForca, livro: vLivro, ciencia: vCiencia}, SUB = /^(relogio|config|quiz|prova|forca|livro|ciencia)$/;
 let convite = null, cresceu = false;
 const podeInstalar = () => !instalado && (ios || !!convite);
 function pinta() {
@@ -8,7 +8,7 @@ function pinta() {
   for (const b of $$('#barra [data-v]')) b.dataset.v === vista ? b.setAttribute('aria-current', 'page') : b.removeAttribute('aria-current');
   if (vista === 'abre') demo();
   if (vista === 'hoje' && dia === hoje) pedeRecado();
-  if (vista === 'quiz') { mexeLinhaQ(); aquece(); }
+  if (vista === 'quiz') mexeLinhaQ();
   if (vista === 'caminho') {
     const el = $('#linha'), T = trilhoDe(pl), o = optLinha();
     if (novinho && !cresceu) { cresceu = true; anima(el, vazio(T), T, o, 1400); } else if (veioDe) { const A = veioDe; veioDe = null; anima(el, A, T, {...o, antes: A}, 900); } else mostraLinha(el, T, o);
@@ -17,17 +17,17 @@ function pinta() {
   if (vista !== 'relogio') $('.semana [aria-current]')?.scrollIntoView?.({block: 'nearest'});
   depoisDePintar();
 }
-function vai(v) {
+/* página de dentro guarda de onde a pessoa veio. as três de baixo zeram o caminho */
+function vai(v, volta) {
   $('#aviso').textContent = '';
-  if (v === 'quiz' && !Q) Q = novoQ();
-  if (v !== 'quiz') Q = null;
+  if (v !== 'quiz') Q = null; else Q ??= novoQ();
+  if (!SUB.test(v)) pilha = []; else if (!volta && v !== vista) { pilha.push({v: vista, y: scrollY, dia, sem: semSel}); history.pushState(null, '', location.href); }
   if (v === 'hoje') { dia = hoje; novinho = false; } if (v !== 'viagem') todas = false; if (v === 'caminho' && vista !== 'caminho') semSel = -1;
-  if (SUB.test(v) && !SUB.test(vista)) history.pushState(null, '', location.href);
   vista = v; vaiNoLink(); pinta(); scrollTo(0, 0);
 }
 /* quem põe na tela de início no meio do passo a passo volta no mesmo lugar */
 function vaiNoLink() { if (!E.cfg) return; if (vista === 'relogio' && ios && !instalado) history.replaceState(null, '', '#c=' + paraLink(noLink()) + '&ir=' + (R.marca || 'relogio')); else if (/&ir=/.test(location.hash)) salva(); }
-addEventListener('popstate', () => { if (!SUB.test(vista)) return; if (E.cfg) salva(); if (E.cfg && PAGS.test(vista)) return voltaPag(); vai(E.cfg ? 'caminho' : 'abre'); });
+addEventListener('popstate', () => { if (!SUB.test(vista)) return; if (E.cfg) salva(); voltaPag(); });
 /* tela aberta por muito tempo, ou de um dia pro outro */
 function acorda() {
   if (document.hidden) return;
@@ -82,7 +82,9 @@ const ACOES = {
   },
   semtempo: b => { E.feitos[b.dataset.d].sem = true; salva(); pinta(); },
   sem: b => mostraSemana((semSel >= 0 ? semSel : Math.max(0, dentro(hoje))) + +b.dataset.n),
-  refaz: () => vai('quiz'),
+  config: () => vai('config'),
+  volta: voltaPag,
+  comofoi: folhaComoFoi,
   apaga: folhaApaga,
   /* o endereço divide a memória com outros apps do mesmo dono: só sai o que é deste */
   apagamesmo: async () => { if (ligado()) { avisa('Apagando…'); await Promise.race([soltaRelogio(), new Promise(r => setTimeout(r, 12000))]); } for (const k of Object.keys(localStorage)) if (/^linha42/.test(k)) grava(k, null); location.replace(location.pathname); },
@@ -90,7 +92,7 @@ const ACOES = {
   marca: b => { R.marca = b.dataset.x; rAnda(0); vaiNoLink(); },
   aqui: () => { R.nav = true; rAnda(0); },
   rsegue: () => rAnda((R.passo || 0) + 1),
-  rvolta: () => { if (R.passo > 0) rAnda(R.passo - 1); else if (R.passo === 0) rAnda(null); else vai('caminho'); },
+  rvolta: () => { if (R.passo > 0) rAnda(R.passo - 1); else if (R.passo === 0) rAnda(null); else voltaPag(); },
   jacopiei: () => { R.abriu = 'chave'; guardaR(); ACOES.cola(); },
   /* um toque: lê o que está copiado e já liga. o campo aparece junto, pra quem o aparelho não deixar ler */
   cola: async () => { let p; try { p = navigator.clipboard.readText(); } catch (e) { p = Promise.reject(e); } naMao = true; avisoR = ''; pinta(); let t = ''; try { t = (await p).trim(); } catch {} if (t && !$('#k')?.value) ligaRelogio(t); else $('#k')?.focus(); },
@@ -100,11 +102,10 @@ const ACOES = {
   confere: async b => { b.querySelector('.fim').textContent = 'Conferindo…'; if (R.falta) await reconfere(); await sincroniza(true); if (vista === 'relogio') pinta(); },
   retrato: usaRetrato,
   semretrato: () => { R.retrato = null; guardaR(); pinta(); },
-  qvolta: () => vai(E.cfg ? 'caminho' : 'abre'),
-  qabre: b => { const k = b.dataset.x; Q.op = null; Q.mk = null; Q.aberta = Q.aberta === k ? null : k; pinta(); $('.ficha .on')?.scrollIntoView({block: 'nearest', behavior: parado ? 'auto' : 'smooth'}); },
-  qfeito: () => { if (Q.aberta === 'vol') { Q.vol = +$('#q-vol').value; Q.maior = Q.vol ? +$('#q-maior').value : 0; } if (Q.aberta === 'tempo') { const k = Q.mk || Q.tempo?.km, seg = lerTempo(); Q.tempo = {km: k, seg}; } qProxima(); },
-  qsegue: () => { Q.aberta = null; qProxima(); },
-  qmonta: () => { cresceu = false; montaPlano(); }
+  qmuda: b => folhaQ(b.dataset.x),
+  qpronto: prontoQ,
+  qauto: () => { D.auto = true; D.longoDito = false; D.dias = diasDe(D.vol); D.longo = fimDe(D.dias); pintaD(); },
+  qmonta: () => montaPlano()
 };
 document.addEventListener('click', e => {
   if (e.target.id === 'folha') return fecha();
@@ -117,21 +118,29 @@ document.addEventListener('click', e => {
 /* saiu pra uma página do Intervals: quando voltar, o botão já é o do próximo passo */
 document.addEventListener('click', e => { const a = e.target.closest('[data-sai]'); if (!a || ligado()) return; const l = etapas(), i = lim(R.passo || 0, 0, l.length - 1); setTimeout(() => { R.abriu = l[i]; guardaR(); if (vista === 'relogio') pinta(); }, 500); });
 document.addEventListener('submit', e => { e.preventDefault(); if (e.target.id === 'f-form') manda(); if (e.target.id === 'ia-form') ligaChaveIA(); if (e.target.id === 'c-form') leComeco(); if (e.target.id === 'k-form') ligaRelogio(); });
-document.addEventListener('keydown', e => { if (e.key === 'Enter' && /^[fc]-t$/.test(e.target.id) && !e.shiftKey) { e.preventDefault(); e.target.id === 'f-t' ? manda() : leComeco(); } if (e.key === 'Enter' && /^q-/.test(e.target.id)) $('.pe .cheio:not(:disabled)')?.click(); });
+document.addEventListener('keydown', e => { if (e.key === 'Enter' && /^[fc]-t$/.test(e.target.id) && !e.shiftKey) { e.preventDefault(); e.target.id === 'f-t' ? manda() : leComeco(); } if (e.key === 'Enter' && /^q-/.test(e.target.id)) $('#q-pe .cheio:not(:disabled)')?.click(); });
 document.addEventListener('input', e => {
   const i = e.target.id, v = e.target.value;
-  if (i === 'q-vol') { Q.vol = +v; $('#q-vt').innerHTML = volTxt(Q.vol); $('#q-mx').hidden = !Q.vol; mexeLinhaQ(true); }
-  if (i === 'q-maior') { Q.maior = +v; $('#q-mt').innerHTML = maiorTxt(Q.maior); mexeLinhaQ(true); }
+  if (i === 'q-vol') { Q.vol = +v; Q.maior = Q.edita ? Math.min(Q.maior, Q.vol) : null; Q.zera = true; $('#q-vt').innerHTML = gruda(volTxt(Q.vol)); $('#q-dias').textContent = diasTxt(cfgQ().dias); mexeLinhaQ(true); }
+  if (i === 'd-vol') { D.vol = +v; D.maior = maiorDe(D.vol, D.dias.length); $('#d-vt').innerHTML = gruda(volTxt(D.vol)); $('#d-mx').hidden = !D.vol; $('#d-maior').value = Math.max(2, D.maior); $('#d-mt').innerHTML = maiorTxt(Math.max(2, D.maior)); }
+  if (i === 'd-maior') { D.maior = +v; $('#d-mt').innerHTML = maiorTxt(D.maior); }
   if (i === 'f-t') cresceT();
-  if (i === 'q-nome') { Q.nomeS = v.trim(); if (Q.prova) Q.prova.nome = Q.nomeS || nomeSolto(Q.km, Q.prova.data); }
-  if (i === 'q-data') { const bom = v > mais(hoje, 6) && ehData(v); Q.prova = bom ? {data: v, km: Q.km, nome: Q.nomeS || nomeSolto(Q.km, v)} : null; $('.pe').innerHTML = peQ(); if (bom) mexeLinhaQ(); }
+  if (i === 'q-nome') { D.nomeS = v.trim(); if (D.prova) D.prova = {...D.prova, nome: D.nomeS || nomeSolto(D.km, D.prova.data)}; }
+  if (i === 'q-data') { D.prova = v > mais(hoje, 6) && ehData(v) ? {data: v, km: D.km, nome: D.nomeS || nomeSolto(D.km, v)} : null; peD(); }
   if (/^q-[hms]$/.test(i)) {
-    const k = Q.mk || Q.tempo?.km || 10, seg = lerTempo(), x = seg ? vdot(k, seg) : 0, bom = x >= 15 && x <= 86, inteiro = k > 15 ? $('#q-m').value.length > 1 : $('#q-m').value.length > 1 && $('#q-s').value.length > 1;
-    Q.tempoOk = bom; $('.pe').innerHTML = peQ(); $('#q-erro').textContent = !bom && seg && inteiro ? 'Confere esse tempo. Ele não bate com a distância.' : '';
+    const k = D.mk || D.tempo?.km || 10, seg = lerTempo(), x = seg ? vdot(k, seg) : 0, bom = x >= 15 && x <= 86, inteiro = k > 15 ? $('#q-m').value.length > 1 : $('#q-m').value.length > 1 && $('#q-s').value.length > 1;
+    D.tempoOk = bom; peD(); $('#q-erro').textContent = !bom && seg && inteiro ? 'Confere esse tempo. Ele não bate com a distância.' : '';
   }
 });
+/* no iPhone a régua só anda se o dedo cair em cima da bolinha. aqui, tocar ou arrastar em qualquer ponto dela já vale */
+let regua1 = null;
+const poeRegua = (r, x) => { const b = r.getBoundingClientRect(), v = +r.min + Math.round(lim((x - b.left - 18) / (b.width - 36), 0, 1) * (r.max - r.min) / r.step) * r.step; if (+r.value !== v) { r.value = v; r.dispatchEvent(new Event('input', {bubbles: true})); } };
+document.addEventListener('pointerdown', e => { const r = e.target.closest?.('input[type=range]'); regua1 = r && {r, x: e.clientX, y: e.clientY, vai: false}; });
+document.addEventListener('pointermove', e => { const g = regua1; if (!g) return; if (!g.vai && Math.abs(e.clientX - g.x) > 5 && Math.abs(e.clientX - g.x) > Math.abs(e.clientY - g.y)) g.vai = true; if (g.vai) poeRegua(g.r, e.clientX); });
+document.addEventListener('pointerup', e => { const g = regua1; regua1 = null; if (g && (g.vai || Math.abs(e.clientX - g.x) < 6 && Math.abs(e.clientY - g.y) < 6)) poeRegua(g.r, e.clientX); });
+addEventListener('pointercancel', () => { regua1 = null; });
 /* fechou e já abriu outra: o aviso de fechar chega atrasado e não pode mexer na nova */
-$('#folha').addEventListener('close', () => { if ($('#folha').open) return; calaVoz(); indoIA?.abort(); indoIA = null; M = null; T = null; J = null; $('#folha').innerHTML = ''; if (vista === 'hoje' && dia === hoje) pedeRecado(); });
+$('#folha').addEventListener('close', () => { if ($('#folha').open) return; calaVoz(); indoIA?.abort(); indoIA = null; M = null; T = null; J = null; D = null; if (vista !== 'quiz') Q = null; $('#folha').innerHTML = ''; if (vista === 'hoje' && dia === hoje) pedeRecado(); });
 $('#chegada').addEventListener('close', () => { C = null; });
 addEventListener('resize', () => { if (/^(hoje|viagem|prova)$/.test(vista) && !/INPUT|TEXTAREA/.test(document.activeElement?.tagName)) pinta(); if (vista === 'caminho') { const T = trilhoDe(pl); mostraLinha($('#linha'), T, optLinha()); } });
 for (const e of ['focus', 'pageshow', 'online']) addEventListener(e, acorda);
