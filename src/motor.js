@@ -54,7 +54,7 @@ const somaKm = (passos, r) => passos.reduce((a, p) => a + (p.x ? p.x * somaKm(p.
 const PORQUE = {
   leve: 'Dá pra conversar o tempo todo. É a corrida que constrói a base.', retas: 'Leve o tempo todo. As retas no fim acordam a perna sem cansar.', longo: 'O treino mais importante da semana. Devagar, até o fim.', longoRitmo: 'Começa leve e fecha no ritmo da prova, com a perna já cansada.',
   limiar: 'Firme e controlado, no ritmo que você seguraria por uma hora. É o que mais puxa o tempo da meia e da maratona.', tiro: 'Rápido, com descanso no meio. O último tem que sair igual ao primeiro.', subida: 'Força de perna sem peso. Sobe forte e volta andando.', variado: 'Brinca de acelerar e soltar, sem olhar o ritmo.',
-  ritmo: 'Pra sentir o ritmo da prova até ele ficar natural.', afia: 'Curto. A perna lembra do ritmo e chega descansada.', teste: 'Aquece, e corre 5 km no melhor que der, sem morrer no começo. O tempo define os seus ritmos.', anda: 'Corre devagar de propósito. Caminhar faz parte do treino.', prova: 'É hoje.'
+  ritmo: 'Pra sentir o ritmo da prova até ele ficar natural.', afia: 'Curto. A perna lembra do ritmo e chega descansada.', teste: 'O tempo dos 5 km define os seus ritmos daqui pra frente.', anda: 'Corre devagar de propósito. Caminhar faz parte do treino.', prova: 'É hoje.'
 };
 const RITMO = {m: ['p42', 'ritmo de maratona'], h: ['p21', 'ritmo de meia'], d: ['p10', 'ritmo de 10 km'], c: ['p5', 'ritmo de 5 km']};
 /* tabelas de treino forte, do menor pro maior. entra o maior que cabe no volume da semana */
@@ -77,7 +77,7 @@ function forte(S, r) {
     if (fase === 'construcao') return k % 2 ? blocos('tiro', 'forte', cabe(T_TIRO, tr, Math.max(0, 1 - Math.floor(k / 4))), 'tiro', 2, r, aq, so) : blocos('limiar', 'firme', cabe(T_LIM, lm, Math.max(0, 1 - Math.floor(k / 4))), 'limiar', 2, r, aq, so);
     if (k % 2) return blocos('limiar', 'firme', cabe(T_LIM, lm), 'limiar', 2, r, aq, so);
     const km = lim(Math.round(vol * .17), 4, 12), ps = [AQ(aq), P('Ritmo', {km}, 'p42', 'forte'), SO(1)];
-    return {tipo: 'ritmo', nome: `${km} km no ritmo`, sub: 'o da maratona', passos: ps, km: arred(somaKm(ps, r)), porque: PORQUE.ritmo};
+    return {tipo: 'ritmo', nome: `${km} km no ritmo`, sub: 'da maratona', passos: ps, km: arred(somaKm(ps, r)), porque: PORQUE.ritmo};
   }
   if (cl === 'h') {
     if (fase === 'construcao') return k % 2 ? blocos('tiro', 'forte', cabe(T_TIRO, tr), 'tiro', 2, r, aq, so) : blocos('limiar', 'firme', cabe(T_LIM, lm), 'limiar', 2, r, aq, so);

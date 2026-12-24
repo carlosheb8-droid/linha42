@@ -162,7 +162,7 @@ function ligaDedo(el) {
 
 /* ---------- mudar o plano ---------- */
 let M = null;
-const topoFolha = t => `<div class="f-topo"><h2 tabindex="-1" autofocus>${t}</h2><button class="fecha" data-a="fecha" aria-label="Fechar">${XIS}</button></div>`;
+const topoFolha = t => `<div class="f-topo"><h2 id="f-h" tabindex="-1" autofocus>${t}</h2><button class="fecha" data-a="fecha" aria-label="Fechar">${XIS}</button></div>`;
 function abreFolha(h) { const f = $('#folha'); f.innerHTML = h; if (!f.open) f.showModal(); }
 function fecha() { const f = $('#folha'); if (f.open) f.close(); M = null; }
 function folhaMudar(txt = '', roda) {

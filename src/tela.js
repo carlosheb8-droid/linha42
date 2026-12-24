@@ -46,12 +46,12 @@ function duracao(x) {
 function resumo(x) {
   const m = duracao(x), a = Math.round(m / 300) * 5, t = !Number.isFinite(m) ? '' : a < 60 ? `uns ${a || Math.round(m / 60)} min` : `perto de ${Math.floor(a / 60)}h${a % 60 ? p2(a % 60) : ''}`;
   if (x.tipo === 'leve') return {sub: mira('leve'), t: [x.sub, t].filter(Boolean).join(', ')};
-  if (x.tipo === 'longo') return {sub: x.sub ? x.sub.replace(/ no ritmo$/, ` a ${mira(x.passos[1].z)}`) : mira('leve'), t};
+  if (x.tipo === 'longo') return {sub: x.sub ? x.sub.replace(/ no ritmo$/, `${pl.r ? ' a ' : ', '}${mira(x.passos[1].z)}`) : mira('leve'), t};
   if (x.tipo === 'anda') return {sub: x.sub, t: `${x.min} min ao todo`};
   if (x.tipo === 'prova') { const z = x.passos[0].z, r = pl?.r, s = r && r[z] * x.km; return {sub: r && z !== 'leve' ? `${num(x.km)} km a ${pace(r[z])} por km` : `${num(x.km)} km`, t: r && z !== 'leve' ? `Dá perto de ${relogioDe(Math.round(s / 60) * 60)}` : z === 'leve' ? 'leve, como treino' : ''}; }
   if (x.tipo === 'teste') return {sub: 'no melhor que der', t: `${num(x.km)} km ao todo, com aquecimento`};
   const f = x.passos.find(p => p.x)?.de[0] || x.passos.find(p => p.fase === 'forte'), z = f && f.z !== 'livre' ? mira(f.z) : '';
-  return {sub: x.tipo === 'ritmo' && f?.z === 'p42' && !x.passos.some(p => p.x) ? z : [x.sub, z && (pl.r ? 'a ' : '') + z].filter(Boolean).join(', '), t: [`${num(x.km)} km ao todo`, t].filter(Boolean).join(', ')};
+  return {sub: !pl.r && z.startsWith(x.sub) ? z : [x.sub, z && (pl.r ? 'a ' : '') + z].filter(Boolean).join(', '), t: [`${num(x.km)} km ao todo`, t].filter(Boolean).join(', ')};
 }
 /* os passos do treino, um por linha: [o que fazer, como, é a parte forte?] */
 function passosDe(x) {
