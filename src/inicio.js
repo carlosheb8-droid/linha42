@@ -7,7 +7,8 @@ function pinta() {
   $('#barra').hidden = !/^(hoje|viagem|caminho)$/.test(vista) || !!$('.abre');
   for (const b of $$('#barra [data-v]')) b.dataset.v === vista ? b.setAttribute('aria-current', 'page') : b.removeAttribute('aria-current');
   if (vista === 'abre') demo();
-  if (vista === 'quiz') mexeLinhaQ();
+  if (vista === 'hoje' && dia === hoje) pedeRecado();
+  if (vista === 'quiz') { mexeLinhaQ(); aquece(); }
   if (vista === 'caminho') {
     const el = $('#linha'), T = trilhoDe(pl), o = optLinha();
     if (novinho && !cresceu) { cresceu = true; anima(el, vazio(T), T, o, 1400); } else if (veioDe) { const A = veioDe; veioDe = null; anima(el, A, T, {...o, antes: A}, 900); } else mostraLinha(el, T, o);
@@ -41,15 +42,24 @@ let veioNoLink = null;
 const ACOES = {
   meu: () => { Object.assign(E, veioNoLink); dia = hoje; calcula(); salva(); vai('hoje'); },
   mudar: b => { const x = b.dataset.t || ''; folhaMudar(x, !!x && !/ $/.test(x)); },
-  ouve: () => ouve($('#f-t') || $('#c-t'), () => $('#f-t') ? entende() : leComeco()),
+  ouve: () => ouve($('#f-t') || $('#c-t'), () => $('#f-t') ? manda() : leComeco()),
   ajustar: () => folhaTreino(dia),
   aj: mexePeca,
   jeito: mexeJeito,
   abrejeito: folhaJeito,
   original: () => { delete E.cfg.ajustes?.[T?.d || dia]; if (T) depoisDaPeca(); else { muda(); avisa('Voltou ao original.'); } },
-  ex: b => { $('#f-t').value = b.dataset.t; entende(); },
-  esc: b => { M.esc[b.dataset.c] = b.dataset.c === 'prova' ? +b.dataset.x : JSON.parse(b.dataset.x); entende(); },
+  ex: b => manda(b.dataset.t, true),
+  esc: escolhe,
   vale, desfaz, fecha, voltei,
+  naovale: () => $('#papo') ? solta() : fecha(),
+  denovo: () => { const m = [...PP].reverse().find(x => x.falhou); if (!m) return; const t = m.de; PP = PP.filter(x => x !== m && !(x.q === 'eu' && x.t === t && x === PP[PP.indexOf(m) - 1])); m.el?.previousElementSibling?.remove(); m.el?.remove(); manda(t); },
+  verdia: b => { dia = b.dataset.d; vista = 'hoje'; fecha(); pinta(); scrollTo(0, 0); mexeu(); },
+  monta: () => { const d = T?.d || dia; fecha(); folhaMudar(); $('#f-t').placeholder = `Como você quer o treino ${d === hoje ? 'de hoje' : 'de ' + quando(d)}?`; },
+  treinador: folhaTreinador,
+  tiranota: b => { E.notas = (E.notas || []).filter((_, i) => i !== +b.dataset.x); salva(); folhaTreinador(); },
+  apagapapo: () => { PP = []; grava(PAPO, null); folhaTreinador(); avisa('Conversa apagada.'); },
+  chaveia: () => ligaChaveIA(),
+  tirachave: () => { grava(CHAVE_IA, null); folhaTreinador(); },
   meia: () => { const p = PROVAS.find(p => p.nome === '21K de Buenos Aires' && p.data > mais(hoje, 20)); folhaMudar(p && /Buenos Aires/.test(pl.alvo.nome) ? 'Quero a meia de Buenos Aires em vez da maratona' : `Quero uma meia em ${MES[dt(pl.alvo.data).getMonth()]} em vez da maratona`, true); },
   agora: () => vai('hoje'),
   primeiro: () => { novinho = false; dia = Object.keys(pl.dias).filter(d => d >= hoje).sort()[0] || hoje; vista = 'hoje'; pinta(); scrollTo(0, 0); },
@@ -73,7 +83,7 @@ const ACOES = {
   refaz: () => vai('quiz'),
   apaga: folhaApaga,
   /* o endereço divide a memória com outros apps do mesmo dono: só sai o que é deste */
-  apagamesmo: async () => { if (ligado()) { avisa('Apagando…'); await Promise.race([soltaRelogio(), new Promise(r => setTimeout(r, 12000))]); } for (const k of [CASA, CHAVE, LA, 'linha42-relogio']) grava(k, null); location.replace(location.pathname); },
+  apagamesmo: async () => { if (ligado()) { avisa('Apagando…'); await Promise.race([soltaRelogio(), new Promise(r => setTimeout(r, 12000))]); } for (const k of Object.keys(localStorage)) if (/^linha42/.test(k)) grava(k, null); location.replace(location.pathname); },
   instala: async () => { if (convite) { convite.prompt(); await convite.userChoice.catch(() => {}); convite = null; pinta(); } else folhaInstala(); },
   marca: b => { R.marca = b.dataset.x; rAnda(0); vaiNoLink(); },
   aqui: () => { R.nav = true; rAnda(0); },
@@ -103,13 +113,13 @@ document.addEventListener('click', e => {
 });
 /* saiu pra uma página do Intervals: quando voltar, o botão já é o do próximo passo */
 document.addEventListener('click', e => { const a = e.target.closest('[data-sai]'); if (!a || ligado()) return; const l = etapas(), i = lim(R.passo || 0, 0, l.length - 1); setTimeout(() => { R.abriu = l[i]; guardaR(); if (vista === 'relogio') pinta(); }, 500); });
-document.addEventListener('submit', e => { e.preventDefault(); if (e.target.id === 'f-form') entende(); if (e.target.id === 'c-form') leComeco(); if (e.target.id === 'k-form') ligaRelogio(); });
-document.addEventListener('keydown', e => { if (e.key === 'Enter' && /^[fc]-t$/.test(e.target.id) && !e.shiftKey) { e.preventDefault(); e.target.id === 'f-t' ? entende() : leComeco(); } if (e.key === 'Enter' && /^q-/.test(e.target.id)) $('.pe .cheio:not(:disabled)')?.click(); });
+document.addEventListener('submit', e => { e.preventDefault(); if (e.target.id === 'f-form') manda(); if (e.target.id === 'ia-form') ligaChaveIA(); if (e.target.id === 'c-form') leComeco(); if (e.target.id === 'k-form') ligaRelogio(); });
+document.addEventListener('keydown', e => { if (e.key === 'Enter' && /^[fc]-t$/.test(e.target.id) && !e.shiftKey) { e.preventDefault(); e.target.id === 'f-t' ? manda() : leComeco(); } if (e.key === 'Enter' && /^q-/.test(e.target.id)) $('.pe .cheio:not(:disabled)')?.click(); });
 document.addEventListener('input', e => {
   const i = e.target.id, v = e.target.value;
   if (i === 'q-vol') { Q.vol = +v; $('#q-vt').innerHTML = volTxt(Q.vol); $('#q-mx').hidden = !Q.vol; mexeLinhaQ(true); }
   if (i === 'q-maior') { Q.maior = +v; $('#q-mt').innerHTML = maiorTxt(Q.maior); mexeLinhaQ(true); }
-  if (i === 'f-t') $('#f-form').classList.remove('pronto');
+  if (i === 'f-t') cresceT();
   if (i === 'q-nome') { Q.nomeS = v.trim(); if (Q.prova) Q.prova.nome = Q.nomeS || nomeSolto(Q.km, Q.prova.data); }
   if (i === 'q-data') { const bom = v > mais(hoje, 6) && ehData(v); Q.prova = bom ? {data: v, km: Q.km, nome: Q.nomeS || nomeSolto(Q.km, v)} : null; $('.pe').innerHTML = peQ(); if (bom) mexeLinhaQ(); }
   if (/^q-[hms]$/.test(i)) {
@@ -117,7 +127,8 @@ document.addEventListener('input', e => {
     Q.tempoOk = bom; $('.pe').innerHTML = peQ(); $('#q-erro').textContent = !bom && seg && inteiro ? 'Confere esse tempo. Ele não bate com a distância.' : '';
   }
 });
-$('#folha').addEventListener('close', () => { calaVoz(); M = null; T = null; J = null; });
+/* fechou e já abriu outra: o aviso de fechar chega atrasado e não pode mexer na nova */
+$('#folha').addEventListener('close', () => { if ($('#folha').open) return; calaVoz(); indoIA?.abort(); indoIA = null; M = null; T = null; J = null; $('#folha').innerHTML = ''; if (vista === 'hoje' && dia === hoje) pedeRecado(); });
 $('#chegada').addEventListener('close', () => { C = null; });
 addEventListener('resize', () => { if (/^(hoje|viagem)$/.test(vista) && !/INPUT|TEXTAREA/.test(document.activeElement?.tagName)) pinta(); if (vista === 'caminho') { const T = trilhoDe(pl); mostraLinha($('#linha'), T, optLinha()); } });
 for (const e of ['focus', 'pageshow', 'online']) addEventListener(e, acorda);

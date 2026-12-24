@@ -75,7 +75,7 @@ async function desligaRelogio() {
 /* refaz o plano com o que o relógio mostrou. também passa pelo antes e depois */
 function usaRetrato() {
   const t = R.retrato, c = copia(E.cfg); Object.assign(c, {vol: t.vol, maior: t.maior, ...(t.marca && {marca: t.marca})}); R.retrato = null; guardaR();
-  M = {txt: 'o que o relógio mostrou', esc: {}, r: {cfg: c, feitos: copia(E.feitos), falas: [], opcoes: null, perguntas: [], mexeu: true}, novo: null};
+  M = {txt: 'o que o relógio mostrou', esc: {}, r: {cfg: c, feitos: copia(E.feitos), falas: [], pergs: [], sugere: [], opcoes: null, perguntas: [], mexeu: true}, novo: null};
   M.novo = agora(c, M.r.feitos, hoje, E.passado);
   abreFolha(`<div class="f-corpo">${topoFolha('Com as suas corridas')}<div id="f-saida"></div></div>`); mostraMudanca();
 }

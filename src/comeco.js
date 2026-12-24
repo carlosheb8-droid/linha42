@@ -32,16 +32,35 @@ function lePerfil(txt) {
     else if ((o.t === 'marca' || o.t === 'feito' && o.seg) && o.km >= 1.5) r.tempo = {km: o.km, seg: o.seg};
   }
   const casa = (o, alvo) => { const s = PROVAS.filter(p => p.data > mais(hoje, 20) && (!o.km || p.kms.some(k => Math.abs(k - o.km) < .6)) && (!o.cid || p.cidade === o.cid || p.nome === o.cid) && (o.mes == null || dt(p.data).getMonth() === o.mes) && (!o.l?.length || p.data === o.l[0]) && (!alvo || p.data < alvo.data)), km = p => o.km ? p.kms.find(k => Math.abs(k - o.km) < .6) : alvo ? p.kms.find(k => k < 22) || p.kms[0] : p.kms[0]; if (s.length) { const p = alvo ? s[melhorProva(s.map(q => ({data: q.data, km: km(q), real: true})), alvo)] : s.length === 1 || o.mes != null || o.cid ? s[0] : null; return p && {data: p.data, km: km(p), nome: nomeDaProva(p, km(p))}; } return o.l?.length && o.km ? {data: o.l[0], km: o.km, nome: nomeSolto(o.km, o.l[0])} : null; };
-  const pr = [...r.provas].sort((a, b) => (b.km || 42) - (a.km || 42)); if (pr[0]) { r.prova = casa(pr[0]); if (!r.prova) r.quer = pr[0].km || 42.195; for (const o of pr.slice(1)) { const e = r.prova && casa(o, r.prova); if (e) (r.extras ??= []).push(e); } }
+  const pr = [...r.provas].sort((a, b) => (b.km || 42) - (a.km || 42)); if (pr[0]) { r.prova = casa(pr[0]); if (r.prova && !pr[0].km && pr[0].mes == null && !pr[0].l?.length) r.chute = true; if (!r.prova) r.quer = pr[0].km || 42.195; for (const o of pr.slice(1)) { const e = r.prova && casa(o, r.prova); if (e) (r.extras ??= []).push(e); } }
   r.algo = r.prova || r.quer || r.vol != null || r.dias || r.tempo || r.maior; return r;
 }
-function leComeco() {
-  const e = $('#c-t'), t = e.value.trim(); if (!t) return e.focus(); const r = lePerfil(t); Q.txt = t; e.blur();
+/* o que as regras não pegaram, a IA lê. o que ela traz passa pela mesma peneira: prova que existe, data no futuro, número possível */
+function juntaIA(r, j) {
+  if (!j || typeof j !== 'object') return r; const nr1 = (v, a, b) => typeof v === 'number' && v >= a && v <= b ? v : null, futura = d => ehData(d) && d > mais(hoje, 6) && entre(hoje, d) < 800, dist = k => k == null ? null : Math.abs(k - 42) < .6 ? 42.195 : Math.abs(k - 21) < .6 ? 21.0975 : k;
+  const acha = (km, data, nome) => { const p = futura(data) && PROVAS.find(q => q.data === data && (km == null || q.kms.some(k => Math.abs(k - km) < .6))); if (p) { const k = km == null ? p.kms[0] : p.kms.find(x => Math.abs(x - km) < .6); return {data, km: k, nome: nomeDaProva(p, k)}; } return futura(data) && km ? {data, km, nome: curtinho(nome, 40) || nomeSolto(km, data)} : null; };
+  const km = dist(nr1(j.prova_km, 3, 100)); if (!r.prova || r.chute) { const p = acha(km, j.prova_data, j.prova_nome); if (p) { r.prova = p; delete r.quer; delete r.chute; } else if (km && !r.quer) r.quer = km; }
+  if (r.vol == null) { const v = nr1(j.km_por_semana, 0, 160); if (v != null) r.vol = Math.round(v); else if (j.nao_corre === true) { r.vol = 0; r.maior = 0; } } if (r.maior == null && nr1(j.maior_corrida_km, 1, 60)) r.maior = Math.round(j.maior_corrida_km);
+  if (!r.dias) { const d = [...new Set((Array.isArray(j.dias) ? j.dias : []).map(x => DS.indexOf(x)).filter(x => x >= 0))].sort(), n = nr1(j.vezes_por_semana, 1, 7); if (d.length > 2 && d.length < 7) r.dias = d; else if (n) { r.dias = [...new Set([...d, ...PADRAO[lim(n, 3, 6)]])].slice(0, Math.max(d.length, lim(n, 3, 6))).sort(); r.confere = 'dias'; } }
+  if (r.longo == null && DS.includes(j.longao)) r.longo = DS.indexOf(j.longao);
+  if (!r.tempo && nr1(j.tempo_km, 1.5, 100) && nr1(j.tempo_segundos, 200, 60000)) { const v = vdot(j.tempo_km, j.tempo_segundos); if (v > 15 && v < 86) r.tempo = {km: dist(j.tempo_km), seg: Math.round(j.tempo_segundos)}; }
+  if (!r.extras && r.prova) { const x = (Array.isArray(j.outras) ? j.outras : []).map(o => acha(dist(nr1(o?.km, 3, 100)), o?.data, o?.nome)).filter(o => o && o.data < r.prova.data); if (x.length) r.extras = x.slice(0, 4); }
+  if (!r.fora.length) r.fora = (Array.isArray(j.viagens) ? j.viagens : []).filter(v => ehData(v?.de) && ehData(v?.ate) && v.de <= v.ate && v.ate > hoje && entre(v.de, v.ate) < 90).slice(0, 6).map(v => ({de: v.de < hoje ? hoje : v.de, ate: v.ate, motivo: 'viagem', ...(v.corre && {corre: true})}));
+  r.notas = (Array.isArray(j.notas) ? j.notas : []).map(x => curtinho(x, 120)).filter(Boolean).slice(0, 5);
+  r.algo = r.prova || r.quer || r.vol != null || r.dias || r.tempo || r.maior; return r;
+}
+let lendo = false;
+async function leComeco() {
+  const e = $('#c-t'), t = e.value.trim(); if (lendo) return; if (!t) return e.focus(); let r = lePerfil(t); Q.txt = t; e.blur(); $('#c-n').textContent = '';
+  if (temIA() && (!r.prova || r.chute || r.vol == null || !r.dias || t.length > 150)) {
+    const b = $('#c-form .cheio'), quem = Q; lendo = true; b.disabled = true; b.textContent = 'Lendo…';
+    try { r = juntaIA(r, await comecoIA(t)); } catch {} lendo = false; if (Q !== quem || vista !== 'quiz') return; b.disabled = false; b.textContent = 'Montar com isso';
+  }
   if (!r.algo) { $('#c-n').textContent = 'Não peguei. Me diz a prova, quanto você corre e que dias dá.'; return; }
   if (r.prova) { Q.prova = r.prova; Q.km = r.prova.km; Q.solta = !existe(r.prova.data); } else if (r.quer) { Q.op = 'o'; Q.km = r.quer; }
   if (r.extras) Q.extras = r.extras; if (r.fora.length) Q.fora = r.fora; if (r.vol != null) { Q.vol = Math.min(r.vol, 160); Q.maior = r.maior ?? Q.maior; } else if (r.maior) Q.maior = r.maior;
   if (r.dias) Q.dias = r.dias; if (r.longo != null) { Q.longo = r.longo; if (Q.dias && !Q.dias.includes(r.longo)) Q.dias = [...Q.dias, r.longo].sort(); } if (Q.dias && !Q.dias.includes(Q.longo)) Q.longo = [6, 5].find(d => Q.dias.includes(d)) ?? Q.dias[Q.dias.length - 1];
-  if (r.tempo) Q.tempo = r.tempo; Q.aberta = r.confere || faltaQ()[0] || null; pinta(); scrollTo(0, 0);
+  if (r.notas?.length) Q.notas = r.notas; if (r.tempo) Q.tempo = r.tempo; Q.aberta = faltaQ()[0] || r.chute && 'prova' || r.confere || null; pinta(); scrollTo(0, 0);
 }
 /* ---------- o que já dá pra desenhar ---------- */
 const faltaQ = () => [!Q.prova && 'prova', Q.vol == null && 'vol', (!Q.dias || Q.dias.length < 3 || Q.dias.length > 6) && 'dias'].filter(Boolean);
@@ -121,5 +140,5 @@ function montaPlano() {
   if (Q.edita && Q.vol === novoQ().vol && Q.maior === novoQ().maior) { const de = trilhoDe(pl), marca = c.marca && v.marca && c.marca.km === v.marca.km && c.marca.seg === v.marca.seg ? v.marca : c.marca; const n = {...v, provas: igual(c.provas.map(p => p.id), v.provas.map(p => p.id)) ? v.provas : c.provas, dias: c.dias, longo: c.longo, marca}; guardaAntes('a ficha', n, E.feitos); E.cfg = n; calcula(); salva(); veioDe = de; vai('caminho'); marcaEnvio(); return avisa('Plano refeito.', 'Desfazer', desfaz); }
   if (v) { c.gosto = v.gosto; c.ajuste = v.ajuste || 0; c.fora = [...(v.fora || []).filter(f => f.ate >= hoje), ...c.fora]; }
   const tudo = v && {cfg: v, feitos: E.feitos, passado: E.passado, frente: E.frente, linha: E.linha};
-  Object.assign(E, {cfg: c, feitos: {}, passado: {}, frente: {}, ultima: tudo ? {txt: 'plano novo', em: hoje, tudo} : null, linha: null}); dia = c.inicio; semSel = -1; desenhoQ = null; calcula(); salva(); novinho = true; vai('caminho'); marcaEnvio();
+  Object.assign(E, {cfg: c, feitos: {}, passado: {}, frente: {}, ultima: tudo ? {txt: 'plano novo', em: hoje, tudo} : null, linha: null}); if (Q.notas) anotaIA({lembra: Q.notas, esquece: []}); dia = c.inicio; semSel = -1; desenhoQ = null; calcula(); salva(); novinho = true; vai('caminho'); marcaEnvio();
 }

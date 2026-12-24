@@ -12,12 +12,12 @@ function pintaTreino() {
     h += grupo('Como você tá', 'forca', [[-1, 'Cansado'], [0, 'Normal'], [1, 'Voando']], a.forca || 0) + `<div class="passos-t">${passo('Tempo', comHora(min), 'min', min - 5, min + 5, {min: min <= 10})}`;
     if (bl) h += passo(m.jeito === 'subida' ? 'Subidas' : 'Repetições', m.n, 'n', m.n - 1, m.n + 1, {min: m.n <= 1}) + (m.desc ? passo('Descanso', relog(m.desc), 'desc', m.desc - .5, m.desc + .5, {min: m.desc <= .5}) : '');
     else if (m.corrido) h += passo('No ritmo', `${num(m.corrido)} km`, 'corrido', m.corrido - 1, m.corrido + 1, {min: m.corrido <= 1});
-    else h += passo('Distância', `${num(x.km)} km`, 'km', x.km - (x.km > 6 ? 1 : .5), x.km + (x.km >= 6 ? 1 : .5), {min: x.km <= 1.5});
+    else if (m.jeito !== 'livre') h += passo('Distância', `${num(x.km)} km`, 'km', x.km - (x.km > 6 ? 1 : .5), x.km + (x.km >= 6 ? 1 : .5), {min: x.km <= 1.5});
     h += '</div>';
     if ('dist' in m) h += grupo('Cada uma', 'dist', [[.2, '200 m'], [.4, '400 m'], [.6, '600 m'], [.8, '800 m'], [1, '1 km'], [1.6, '1,6 km'], [2, '2 km'], [3, '3 km']].filter(([v]) => m.jeito === 'tiro' ? v <= 1.6 : v >= .8), m.dist);
     if (m.jeito === 'variado') h += grupo('Cada uma', 'cada', [[1, '1 min'], [2, '2 min'], [3, '3 min'], [5, '5 min'], [10, '10 min']], m.cada);
     if (m.jeito === 'subida') h += grupo('Cada uma', 'seg', [[20, '20 s'], [30, '30 s'], [45, '45 s'], [60, '1 min']], m.seg);
-    h += grupo('Trocar por', 'jeito', TIPO_T, m.jeito);
+    h += grupo('Trocar por', 'jeito', TIPO_T, m.jeito) + '<button class="vazio largo" data-a="monta">Pedir pro treinador montar</button>';
   }
   h += grupo('Onde', 'onde', [['rua', 'Rua'], ['esteira', 'Esteira'], ['pista', 'Pista'], ['trilha', 'Trilha']], x.onde || 'rua');
   if (Object.keys(a).length) h += '<button class="texto" data-a="original">Voltar ao original</button>';

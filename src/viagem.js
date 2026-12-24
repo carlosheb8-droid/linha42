@@ -94,7 +94,7 @@ let C = null;
 function abreChegada(d, antes, pronta) {
   const v = viagem(), novas = v.na.filter(p => p[0] > antes + .05 && p[0] <= v.pos + .05), u = novas[novas.length - 1], i = v.na.indexOf(u || v.prox), ant = i > 0 ? v.na[i - 1] : [v.de, '', ''];
   C = {d, antes, vi: pronta, novas, u, ant, alvo: u || v.prox, a: Math.max(antes, ant[0]), b: u ? u[0] : v.pos};
-  const q = $('#chegada'), y = q.scrollTop; pintaChegada(); if (!q.open) q.showModal(); q.scrollTop = pronta ? y : 0; if (!pronta) andaTrem();
+  const q = $('#chegada'), y = q.scrollTop; pintaChegada(); pedeAchou(d); if (!q.open) q.showModal(); q.scrollTop = pronta ? y : 0; if (!pronta) andaTrem();
 }
 /* o que vale comemorar nesta corrida */
 function brilho(d) {
@@ -111,7 +111,7 @@ function pintaChegada() {
   $('#chegada').innerHTML = gruda(`<div class="ch"><p class="mais"><b class="grande">+${num(f.km)}</b> km</p><div class="palco">${cenaSVG(C.ant, C.alvo, quantoAndou(C.vi ? C.b : C.a, C.ant, C.alvo), W, alt, C.vi && u || C.alvo === v.D)}</div>
   <div class="conta"><h2 id="ch-h">${esc(v.chegou ? 'Você chegou' : u ? `Você chegou ${em(u[1])}` : `${kmC(v.em(v.prox))} km ${pra(v.prox[1])}`)}</h2>${u?.[3] ? `<p class="hist">${esc(u[3])}</p>` : ''}${novas.length > 1 ? `<p>Passou também por ${esc(lista(novas.slice(0, -1).map(p => nomeF(p[1]))))}.</p>` : ''}
   <p>${v.chegou ? `Foram ${kmV(v.correu)} km correndo até aqui.` : `${esc(brilho(C.d))} Faltam ${kmV(v.falta)} km até ${esc(v.ate)}.`}</p>
-  ${f.rel ? `<p>${esc(R.disp || 'Lido do relógio')}${f.seg ? `, ${relogioDe(f.seg)}` : ''}.</p>` : ''}</div>
+  ${f.rel ? `<p>${esc(R.disp || 'Lido do relógio')}${f.seg ? `, ${relogioDe(f.seg)}` : ''}.</p>` : ''}${achouH(C.d)}</div>
   <div class="ch-pe">${f.rel ? '' : `<div class="feito"><strong>Quanto deu?</strong><button class="mm" data-a="chkm" data-n="-.5" aria-label="Menos meio km">−</button><output>${num(f.km)} km</output><button class="mm" data-a="chkm" data-n=".5" aria-label="Mais meio km">+</button></div>`}<button class="cheio largo" data-a="chfecha" autofocus>Continuar</button>${f.rel ? '' : '<button class="texto meio" data-a="chdesfaz">Desfazer</button>'}</div></div>`);
 }
 /* o trem anda do ponto antigo até o novo */

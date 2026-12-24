@@ -10,8 +10,10 @@ async function abre({motor = process.env.MOTOR || 'webkit', w = 390, h = 844, qu
   p.on('pageerror', e => erros.push(e.message)); p.on('console', m => { if (m.type() === 'error') erros.push('console: ' + m.text()); });
   if (instalado) await p.addInitScript(() => Object.defineProperty(navigator, 'standalone', {value: true}));
   if (quando) await p.clock.install({time: new Date(quando + '-03:00')});
+  /* a IA de mentira responde sempre: teste nenhum sai pra internet */
+  const S_ia = await require('./falsaia')(p);
   await p.goto(`http://localhost:${PORTA}/linha42/${hash}`);
-  return {b, c, p, erros, passa: ms => p.clock.runFor(ms), foto: (n, o = {}) => p.screenshot({path: `/tmp/l42-${n}.png`, ...o})};
+  return {b, c, p, erros, S_ia, passa: ms => p.clock.runFor(ms), foto: (n, o = {}) => p.screenshot({path: `/tmp/l42-${n}.png`, ...o})};
 }
 /* passa pelo começo contando tudo de uma vez */
 const CONTA_TUDO = 'Quero a maratona de Buenos Aires. Corro 20 km por semana, terça, quinta, sábado e domingo, a maior foi 8 km. Fiz 10 km em 55:10';

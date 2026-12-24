@@ -31,6 +31,24 @@ function montaT(m, r) {
   if (m.corrido) return fecha('ritmo', `${num(m.corrido)} km no ritmo`, ZONA[m.z]?.replace(/^no ritmo de/, 'de').replace('de maratona', 'da maratona') || '', [ab, P('Ritmo', {km: m.corrido}, m.z, 'forte'), ...fc]);
   return fecha(m.jeito === 'firme' ? 'limiar' : m.jeito, `${n} × ${kmT(m.dist)}`, ZONA[m.z] || 'forte', [ab, X(n, P('Forte', {km: m.dist}, m.z, 'forte'), TR(m.desc)), ...fc]);
 }
+/* treino livre, montado em partes: {nome, partes: [{nome, q: {km|min|seg}, z} | {x, nome, q, z, d: {nome, q}}]} */
+function montaLivre(l, r) {
+  const u = l.partes.length - 1, facil = z => z === 'leve' || z === 'solto';
+  const passos = l.partes.map((p, i) => p.x ? X(p.x, P(p.nome, p.q, p.z, 'forte'), P(p.d.nome, p.d.q, 'solto', 'descansa')) : P(p.nome, p.q, p.z, facil(p.z) ? i === 0 && u ? 'aquece' : i === u && u ? 'solta' : '' : 'forte'));
+  return {tipo: passos.some(p => p.x || p.fase === 'forte') ? 'variado' : 'leve', nome: l.nome, sub: '', passos, km: arred(somaKm(passos, r)), porque: l.porque || PORQUE.variado, livre: true};
+}
+/* quanto do treino é forte, em km */
+const forteKm = (l, r) => l.partes.reduce((t, p) => t + (p.x || !/leve|solto/.test(p.z) ? (p.x || 1) * somaKm([P(p.nome, p.q, p.z)], r) : 0), 0);
+/* cabe no tempo, no tamanho ou na dose de esforço: tira repetição primeiro, depois encurta o aquecimento e a volta */
+function encolhe(l, cabeN) {
+  const o = copiaO(l); let g = 0;
+  while (!cabeN(o) && g++ < 60) {
+    const b = o.partes.filter(p => p.x > 2).sort((a, c) => c.x - a.x)[0]; if (b) { b.x--; continue; }
+    const m = o.partes.filter(p => !p.x).sort((a, c) => (c.q.km || c.q.min / 6 || 0) - (a.q.km || a.q.min / 6 || 0))[0]; if (!m) break;
+    if (m.q.km > 1) m.q.km = Math.max(.5, meioA(m.q.km * .8)); else if (m.q.min > 5) m.q.min = Math.max(5, Math.round(m.q.min * .8)); else if (o.partes.length > 1) o.partes.splice(o.partes.indexOf(m), 1); else break;
+  }
+  return o;
+}
 /* outro tipo de treino, com mais ou menos o mesmo tamanho do que estava no dia */
 function outroJeito(j, km, cl) {
   const aq = km >= 9 ? 2 : 1.5, S = lim(km * .45, 2, 10), T = lim(km * .36, 1.6, 6);
@@ -46,6 +64,11 @@ function outroJeito(j, km, cl) {
 function ajusta(x, a, r, cl = 'm') {
   if (!x || !a || x.tipo === 'prova' || x.foi || x.perdeu) return x;
   const orig = x.orig || x; let m = pecas(orig);
+  if (a.livre) {
+    let l = a.livre; if (a.forca < 0) l = {...l, partes: l.partes.map(p => p.x ? {...p, x: Math.max(2, Math.floor(p.x * .7))} : p)}; if (a.forca > 0) l = {...l, partes: l.partes.map(p => p.x ? {...p, x: p.x + Math.max(1, Math.round(p.x * .2))} : p)};
+    if (a.min) l = encolhe(l, o => tempoT(montaLivre(o, r).passos, r) / 60 <= a.min + 2);
+    return {data: x.data, ...montaLivre(l, r), ...(x.extra && {extra: true}), ...(x.veio && {veio: x.veio}), ...(a.onde && a.onde !== 'rua' && {onde: a.onde}), orig, aj: a, pecas: {jeito: 'livre'}};
+  }
   if (m.jeito === 'teste' || m.jeito === 'anda') { if (!a.jeito && !a.min) return {...orig, ...(a.onde && {onde: a.onde}), orig, aj: a}; m = {jeito: 'leve', km: Math.max(3, Math.min(orig.km, 6))}; if (orig.tipo === 'anda' && !a.jeito) return orig; }
   if (a.jeito && a.jeito !== m.jeito) m = outroJeito(a.jeito, Math.min(orig.km, orig.tipo === 'longo' ? 12 : 99), cl);
   const bloco = () => 'n' in m, total = () => montaT(m, r).km, tempo = () => tempoT(montaT(m, r).passos, r) / 60;
@@ -75,6 +98,9 @@ function ajusta(x, a, r, cl = 'm') {
 /* junta um pedido novo com o que já tinha sido mudado no dia. trocar o tipo ou o tempo derruba o que não faz mais sentido */
 function somaAjuste(v = {}, a) {
   const o = {...v};
+  /* treino montado do zero vale sozinho. e pedir outro tipo, distância ou número de tiros derruba ele */
+  if (a.livre) return {...(v.onde && {onde: v.onde}), ...a};
+  if (o.livre && (a.jeito || a.km || a.soma || a.n || a.dist || a.cada || a.seg || a.desc)) { delete o.livre; delete o.min; delete o.forca; }
   if (a.jeito) for (const k of ['n', 'dist', 'cada', 'seg', 'desc', 'aq', 'maisDesc', ...(a.forca ? [] : ['forca'])]) delete o[k];
   if (a.min) { delete o.km; delete o.soma; } if (a.km || a.soma) { delete o.min; delete o[a.km ? 'soma' : 'km']; }
   if (a.forca) delete o.min;
@@ -92,4 +118,4 @@ function avisoDoAjuste(y, pl) {
   if (S > Math.max(6, (w?.km || 30) * .22)) return `São ${num(S)} km de parte forte. Pro seu volume é muito: eu faria ${Math.max(2, Math.floor(Math.max(4, (w?.km || 30) * .16) / y.pecas.dist))}.`;
   return '';
 }
-if (typeof module !== 'undefined') module.exports = {ajusta, somaAjuste, pecas, montaT, tempoT, avisoDoAjuste, paceZ};
+if (typeof module !== 'undefined') module.exports = {ajusta, somaAjuste, pecas, montaT, montaLivre, forteKm, encolhe, tempoT, avisoDoAjuste, paceZ};

@@ -10,7 +10,7 @@ const maiuscula = t => t[0].toUpperCase() + t.slice(1);
 /* ---------- abertura ---------- */
 const GLIFO = '<svg viewBox="0 0 46 20" aria-hidden="true"><path d="M0 10H36" stroke="#000" stroke-width="7"/><circle cx="35" cy="10" r="7.5" fill="#f6b40e" stroke="#000" stroke-width="4.5"/></svg>';
 function vAbre() {
-  return `<section class="campo abre"><p class="marca">${GLIFO}Linha 42</p><h1>Do primeiro km até Buenos Aires</h1><p class="lead">Um plano de corrida que se refaz inteiro quando a sua semana muda.</p>
+  return `<section class="campo abre"><p class="marca">${GLIFO}Linha 42</p><h1>Do primeiro km até Buenos Aires</h1><p class="lead">Um plano de corrida que se refaz quando a sua semana muda, com um treinador de IA pra conversar.</p>
   <div class="demo"><p class="diz" id="diz"></p><div class="trilho" id="demo"></div></div><button class="cheio largo" data-v="quiz">Montar meu plano</button><p class="rodape">Leva um minuto. Sem cadastro e sem pagar nada.</p></section>`;
 }
 function vDono() {
@@ -97,7 +97,7 @@ function vHoje() {
   if (u) baixo += `<p class="mudo">Você mudou hoje: ${esc(E.ultima.fala ? `“${corta(u)}”` : u)}. <button class="link" data-a="desfaz">Desfazer</button></p>`;
   const s = dia === hoje && sumiu();
   const perg = x && pedeTempo(x) ? caixaTempo(x) : s ? `<div class="pergunta"><p>${maiuscula(quando(s.data))} não apareceu corrida no relógio.${s.foi ? ` ${esc(titulo(s))} passou pra ${quando(s.foi)}.` : ' O plano segue.'}</p><div class="dupla"><button class="cheio" data-a="visto" data-d="${s.data}">Certo</button><button class="vazio" data-a="corri" data-d="${s.data}">Eu corri</button></div></div>` : q ? `<div class="pergunta"><p>${maiuscula(quando(q.data))} tinha ${esc(titulo(q).replace(/^L/, 'l'))}. Você correu?</p><div class="dupla" style="grid-template-columns:1fr 1fr"><button class="cheio" data-a="corri" data-d="${q.data}">Sim</button><button class="vazio" data-a="nao" data-d="${q.data}">Não</button></div></div>` : '';
-  return topo + cima + cena() + `</header><section class="papel">${perg}${faz1}${baixo}${relog || casa ? `<ul class="linhas">${casa}${relog}</ul>` : ''}</section>`;
+  return topo + cima + cena() + `</header><section class="papel">${perg}${faz1}${dia === hoje ? recadoH() : ''}${baixo}${relog || casa ? `<ul class="linhas">${casa}${relog}</ul>` : ''}</section>`;
 }
 function vChegou() {
   const p = pl.alvo, km = Object.values(E.feitos).reduce((a, f) => a + (f.km || 0), 0);
@@ -111,7 +111,7 @@ function vCaminho() {
   return `<header class="campo caminho"><h1>${t}</h1><p class="prazo">${esc(falta > 21 ? prazo(pl) : falta > 1 ? 'Agora é descansar. O volume cai até a prova, e a perna volta.' : falta === 1 ? 'Separa a roupa, come o de sempre e dorme cedo.' : falta === 0 ? 'Tudo que dava pra fazer já está feito.' : 'O que vem agora é recuperação.')}</p>${troca}<div class="trilho" id="linha" aria-hidden="true"></div></header><section class="papel">${novinho ? '<button class="cheio largo" data-a="primeiro">Ver o primeiro treino</button>' : ''}<div id="sem">${semanaTxt(i)}</div>
   <h2>Provas no caminho</h2><ul class="linhas">${pl.provas.map(p => `<li><button data-dia="${p.data}"><i class="bola a"></i><span><b>${esc(p.nome)}</b><small>${porExtenso(p.data)} de ${p.data.slice(0, 4)}${p.id === a.id ? '' : modoDa(p, a) === 'treino' ? ', como treino' : ''}</small></span></button></li>`).join('')}<li><button data-a="mudar" data-t="${esc(exemplos(E.cfg, pl).find(x => /^Quero uma/.test(x)) || '')}"><i class="bola"></i><span><b>Pôr outra prova</b></span></button></li></ul>
   ${ritmosTxt()}
-  <h2>Ajustes</h2><ul class="linhas"><li><button data-a="abrejeito"><span><b>Do seu jeito</b><small>Volume, treino forte, longão, km ou minutos</small></span>${SETA}</button></li><li><button data-v="relogio"><b>Relógio</b><span class="fim">${ligado() ? (R.erro ? 'Parado' : 'Ligado') : 'Desligado'}</span></button></li><li><button data-a="refaz"><b>Mudar prova, dias ou ponto de partida</b></button></li><li><button data-v="feito"><b>Como isto foi feito</b></button></li><li><button data-a="apaga"><b>Apagar tudo</b></button></li></ul></section>`;
+  <h2>Ajustes</h2><ul class="linhas"><li><button data-a="abrejeito"><span><b>Do seu jeito</b><small>Volume, treino forte, longão, km ou minutos</small></span>${SETA}</button></li><li><button data-a="treinador"><span><b>Treinador</b><small>A IA, o que ela lembra de você e o limite de uso</small></span>${SETA}</button></li><li><button data-v="relogio"><b>Relógio</b><span class="fim">${ligado() ? (R.erro ? 'Parado' : 'Ligado') : 'Desligado'}</span></button></li><li><button data-a="refaz"><b>Mudar prova, dias ou ponto de partida</b></button></li><li><button data-v="feito"><b>Como isto foi feito</b></button></li><li><button data-a="apaga"><b>Apagar tudo</b></button></li></ul></section>`;
 }
 /* os ritmos, e o que eles valem hoje em cada distância */
 function ritmosTxt() {
@@ -144,7 +144,7 @@ function vFeito() {
   return topoSimples('Quem fez foi o Claude') + `<section class="papel"><p>Um amigo pediu, pelo celular, um plano de corrida que mudasse junto com a semana. O Claude escreveu o app inteiro: a conta dos treinos, as telas, a ligação com o relógio e os testes.</p>
   <h2>A conta</h2><p>Os ritmos saem das fórmulas de Daniels e Gilbert, a partir de um tempo seu. O longão cresce no máximo 10% por vez, e o app avisa quando o prazo não dá pra isso. Uma semana em cada quatro é leve. A maratona ganha três semanas de descanso.</p>
   <h2>A conferência</h2><p>@@CONFERE@@</p>
-  <h2>A sua frase</h2><p>O que você escreve em Mudar é lido aqui no aparelho, na hora, até sem internet. São regras que o Claude escreveu: não tem IA rodando, e nada vai pra servidor. Quando você fala, quem transforma a voz em texto é o celular.</p>
+  <h2>O treinador</h2><p>Pedido curto, tipo “só tenho 30 minutos”, o app resolve aqui no aparelho, na hora, com regras que o Claude escreveu. O resto vai pro Gemini, a IA do Google, junto com o seu plano. Ela conversa e propõe, mas quem mexe nos treinos é a conta do app, que não deixa passar exagero. Você sempre vê o que mudou, e tudo tem volta.</p>
   <h2>De onde vem</h2><ul class="linhas"><li><a href="https://pmc.ncbi.nlm.nih.gov/articles/PMC12421110/" target="_blank" rel="noopener"><span><b>O limite de 10%</b><small>5.205 corredores. Passar disso no maior treino do mês veio com 64% mais lesões.</small></span>${SETA}</a></li><li><a href="https://pmc.ncbi.nlm.nih.gov/articles/PMC8506252/" target="_blank" rel="noopener"><span><b>As três semanas de descanso</b><small>158 mil maratonistas. Na mediana, 5 min 32 s mais rápidos do que com descanso mínimo.</small></span>${SETA}</a></li><li><a href="https://link.springer.com/article/10.1007/s40279-024-02137-7" target="_blank" rel="noopener"><span><b>Quase tudo leve</b><small>119 mil maratonistas. Os mais rápidos correm mais, e a maior parte devagar.</small></span>${SETA}</a></li></ul>
   <p class="mudo">Este app não é médico nem treinador. Dor que não passa, tontura ou aperto no peito é pra procurar um.</p></section>`;
 }
