@@ -30,6 +30,7 @@ function acorda() {
   if (document.hidden) return;
   const d = iso(new Date());
   if (d !== hoje) { hoje = d; dia = d; semSel = -1; if (E.cfg) { calcula(); salva(); if (vista && !SUB.test(vista) && !$('#folha').open) pinta(); } }
+  if (E.cfg && ligado() && R.falta) reconfere();
   if (E.cfg && ligado() && Date.now() - R.em > 6e4) sincroniza();
 }
 function pintaRelogio() { if (vista !== 'relogio' && vista !== 'hoje' || $('#folha').open || /INPUT|TEXTAREA/.test(document.activeElement?.tagName)) return; pinta(); }
@@ -72,7 +73,7 @@ const ACOES = {
   cola: async () => { let p; try { p = navigator.clipboard.readText(); } catch (e) { p = Promise.reject(e); } naMao = true; avisoR = ''; pinta(); let t = ''; try { t = (await p).trim(); } catch {} if (t && !$('#k')?.value) ligaRelogio(t); else $('#k')?.focus(); },
   liga: () => ligaRelogio(),
   desliga: desligaRelogio,
-  confere: async b => { b.querySelector('.fim').textContent = 'Conferindo…'; await sincroniza(); if (vista === 'relogio') pinta(); },
+  confere: async b => { b.querySelector('.fim').textContent = 'Conferindo…'; if (R.falta) await reconfere(); await sincroniza(); if (vista === 'relogio') pinta(); },
   retrato: usaRetrato,
   semretrato: () => { R.retrato = null; guardaR(); pinta(); },
   qvolta: () => { if (Q.n) { Q.n--; pinta(); scrollTo(0, 0); } else vai(E.cfg ? 'caminho' : 'abre'); },

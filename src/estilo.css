@@ -217,8 +217,9 @@ a.texto{display:flex;align-items:center;justify-content:center}
 .ruim a.vazio{display:inline-flex;align-items:center;min-height:46px;margin-top:12px;color:#000;text-decoration:none}
 .ruim{background:#000;color:#fff;border-radius:18px;padding:16px 18px;font-weight:550;line-height:1.35}
 
-#aviso{position:fixed;z-index:20;left:50%;bottom:calc(88px + var(--pe));transform:translateX(-50%);width:max-content;max-width:min(488px,calc(100% - 28px));display:flex;align-items:center;gap:16px;background:#000;color:#fff;border-radius:26px;padding:13px 20px;font-weight:600;line-height:1.3}
+#aviso{position:fixed;z-index:20;left:50%;bottom:calc(88px + var(--pe));transform:translateX(-50%);width:max-content;max-width:min(488px,calc(100% - 28px));display:flex;align-items:center;gap:16px;background:#000;color:#fff;box-shadow:0 0 0 3px #fff;border-radius:26px;padding:13px 20px;font-weight:600;line-height:1.3}
 #aviso:empty{display:none}
+#barra[hidden]~#aviso{bottom:calc(20px + var(--pe))}
 #aviso button{flex:none;font-weight:700;text-decoration:underline;text-underline-offset:4px;min-height:46px;margin:-10px -20px -10px -10px;padding:0 20px 0 10px}
 @media(max-height:640px){.hoje .quando{margin-top:16px}}
 @media(max-width:340px){:root{--lado:16px}#barra button:not(.cheio){padding:0 9px}#barra .cheio{font-size:16px}}

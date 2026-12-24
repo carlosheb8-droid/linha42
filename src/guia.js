@@ -45,14 +45,17 @@ function painelR(m) {
   ${R.cego ? '<p class="mudo">O Intervals parou de mostrar o que o seu relógio grava, por regra da marca. Os treinos continuam indo. Na volta, marca aqui com um toque.</p>' : ''}
   ${acabou ? '<button class="cheio largo" data-v="hoje">Ver o treino de hoje</button>' : ''}<ul class="linhas"><li><button data-a="confere"><b>Conferir agora</b><span class="fim">${R.em ? horaDe(R.em) : ''}</span></button></li><li><button data-a="desliga"><span><b>Desligar</b><small>Tira a chave deste aparelho. O que já foi pra agenda fica lá</small></span></button></li></ul>`;
 }
+/* o Intervals diz se a pessoa deixou de marcar o envio de treinos no quadro do relógio */
+const faltaMarcar = eu => { const c = Object.keys(eu || {}).find(c => c.includes(R.marca) && /upload.*workouts|workouts.*upload/.test(c)); return !!c && eu[c] === false; };
+async function reconfere() { try { const f = faltaMarcar(await inter('')); if (f !== R.falta) { R.falta = f; guardaR(); if (vista === 'relogio') pinta(); if (!f) avisa('Pronto, agora os treinos vão pro relógio.'); } } catch {} }
 const pareceChave = t => /^[a-z0-9]{12,80}$/i.test(t);
 async function ligaRelogio(k = ($('#k')?.value || '').trim()) {
   if (ligando) return;
   if (!pareceChave(k)) { naMao = true; avisoR = k ? 'Isso não parece a chave. Ela é uma linha só, de letras e números, sem espaço.' : ''; pinta(); return $('#k').focus(); }
   ligando = true; avisoR = ''; pinta();
   try {
-    const eu = await inter('', {chave: k}), campo = Object.keys(eu || {}).find(c => c.includes(R.marca) && /upload.*workouts|workouts.*upload/.test(c));
-    grava(CHAVE, k); Object.assign(R, {desde: hoje, erro: '', falta: !!campo && eu[campo] === false, em: 0, abriu: ''}); ligando = false; naMao = false; acabou = true; guardaR(); pinta(); scrollTo(0, 0);
+    const eu = await inter('', {chave: k});
+    grava(CHAVE, k); Object.assign(R, {desde: hoje, erro: '', falta: faltaMarcar(eu), em: 0, abriu: ''}); ligando = false; naMao = false; acabou = true; guardaR(); pinta(); scrollTo(0, 0);
     await sincroniza();
     const t = await retrato().catch(() => null); if (t && entre(E.cfg.inicio, hoje) < 15) { R.retrato = t; guardaR(); if (vista === 'relogio') pinta(); }
   } catch (e) { ligando = false; avisoR = e.code === 'chave' ? 'O Intervals não aceitou essa chave. Copia de novo, inteira.' : e.code === 'rede' ? 'Sem internet agora. Tenta de novo daqui a pouco.' : 'O Intervals não respondeu. Tenta de novo daqui a pouco.'; pinta(); }

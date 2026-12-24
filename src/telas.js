@@ -53,7 +53,10 @@ function exemplos(cfg, p) {
 
 /* ---------- quatro perguntas ---------- */
 let Q = null;
-const novoQ = () => { const c = E.cfg, a = c && alvoDe(c), h = c && E.feitos ? null : null; return {n: 0, op: a ? (a.data === '2027-09-19' ? 'm' : a.data === '2027-08-22' ? 'h' : 'o') : 'm', km: a?.km || 21.0975, data: a?.data || '', nome: a?.nome || '', solta: !!a && !PROVAS.some(p => p.data === a.data), vol: c ? Math.round(volAgora() / 5) * 5 : 20, maior: c ? maiorAgora() : 8, dias: c ? [...c.dias] : [1, 3, 5, 6], longo: c ? c.longo : 6, mk: c?.marca ? c.marca.km : null, seg: c?.marca?.seg || 0, h}; };
+const novoQ = () => {
+  const c = E.cfg, a = c && alvoDe(c), r = c?.marca, pad = r && [5, 10, 21.0975, 42.195].find(k => Math.abs(k - r.km) < .6);
+  return {n: 0, op: !a || a.data === '2027-09-19' ? 'm' : a.data === '2027-08-22' ? 'h' : 'o', km: a?.km || 21.0975, data: a?.data || '', nome: a?.nome || '', solta: !!a && !PROVAS.some(p => p.data === a.data), vol: c ? Math.min(100, Math.round(volAgora() / 5) * 5) : 20, maior: c ? maiorAgora() : 8, dias: c ? [...c.dias] : [1, 3, 5, 6], longo: c ? c.longo : 6, mk: r ? pad || 10 : null, seg: r ? pad ? r.seg : Math.round(tempoDe(vdot(r.km, r.seg), 10)) : 0};
+};
 /* quem já tem plano não responde de novo o que o app sabe */
 const volAgora = () => { const i = dentro(hoje), l = pl.semanas.slice(Math.max(0, i - 4), Math.max(1, i)); return l.length ? Math.max(...l.map(w => w.km)) : E.cfg.vol; };
 const maiorAgora = () => { const i = dentro(hoje), l = pl.semanas.slice(Math.max(0, i - 4), Math.max(1, i)); return Math.round(Math.max(E.cfg.maior, ...l.map(w => w.longo)) || 0); };
