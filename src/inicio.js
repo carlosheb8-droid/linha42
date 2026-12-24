@@ -68,8 +68,8 @@ const ACOES = {
   rsegue: () => rAnda((R.passo || 0) + 1),
   rvolta: () => { if (R.passo > 0) rAnda(R.passo - 1); else if (R.passo === 0) rAnda(null); else vai('caminho'); },
   jacopiei: () => { R.abriu = 'chave'; guardaR(); ACOES.cola(); },
-  /* um toque: lê o que está copiado e já liga. se o aparelho não deixar ler, abre o campo pra colar na mão */
-  cola: async () => { let t = ''; try { t = (await navigator.clipboard.readText()).trim(); } catch {} ligaRelogio(t); },
+  /* um toque: lê o que está copiado e já liga. o campo aparece junto, pra quem o aparelho não deixar ler */
+  cola: async () => { let p; try { p = navigator.clipboard.readText(); } catch (e) { p = Promise.reject(e); } naMao = true; avisoR = ''; pinta(); let t = ''; try { t = (await p).trim(); } catch {} if (t && !$('#k')?.value) ligaRelogio(t); else $('#k')?.focus(); },
   liga: () => ligaRelogio(),
   desliga: desligaRelogio,
   confere: async b => { b.querySelector('.fim').textContent = 'Conferindo…'; await sincroniza(); if (vista === 'relogio') pinta(); },
