@@ -44,7 +44,7 @@ function abertura() {
 }
 const fichasEx = l => `<div class="ex">${l.map(f => `<button data-a="ex" data-t="${esc(f)}">${esc(f)}</button>`).join('')}</div>`;
 const falaP = t => t.split(/\n+/).filter(Boolean).map(x => `<p>${esc(x)}</p>`).join('');
-const falaH = m => m.q === 'eu' ? `<p class="meu">${esc(m.t)}</p>` : `<div class="dele">${m.pensa && !m.t ? PENSA : ''}${m.t ? falaP(m.t) : ''}${m.v ? `<div class="cartoes">${m.v}</div>` : ''}${m.nota ? `<p class="miudo">${esc(m.nota)}</p>` : ''}${m.falhou ? '<button class="texto" data-a="denovo">Tentar de novo</button>' : ''}${m.sugere?.length ? fichasEx(m.sugere) : ''}</div>`;
+const falaH = m => m.q === 'eu' ? `<p class="meu">${esc(m.t)}</p>` : `<div class="dele">${m.pensa && !m.t ? PENSA : ''}${m.t ? falaP(m.t) : ''}${m.v ? `<div class="cartoes">${m.v}</div>` : ''}${m.abre ? `<button class="vazio largo" data-a="abretela" data-x="${m.abre}">${TELAS_IA[m.abre]}</button>` : ''}${m.nota ? `<p class="miudo">${esc(m.nota)}</p>` : ''}${m.falhou ? '<button class="texto" data-a="denovo">Tentar de novo</button>' : ''}${m.sugere?.length ? fichasEx(m.sugere) : ''}</div>`;
 function folhaMudar(txt = '', roda) {
   M = null; lePapo(); const u = E.ultima;
   abreFolha(`<div class="f-topo papo-t"><div><h2 id="f-h" tabindex="-1">Treinador</h2><p>IA com o seu plano aberto</p></div><button class="fecha" data-a="fecha" aria-label="Fechar">${XIS}</button></div><div class="f-corpo papo" id="papo" role="log" aria-live="polite">${PP.map(m => falaH({...m, v: '', sugere: null})).join('')}</div><form class="f-pe papo-pe" id="f-form"><textarea id="f-t" rows="1" maxlength="600" enterkeyhint="send" placeholder="Fala ou escreve do seu jeito" aria-label="Mensagem pro treinador">${esc(txt)}</textarea>${botaoVoz()}<button class="manda-b" aria-label="Mandar">${ENVIA}</button></form>`);
@@ -61,13 +61,17 @@ function mostraCartao(m) { const p = $('#papo'); if (!p || !m.el) return; const 
 function cresceT() { const t = $('#f-t'); if (!t || !$('#papo')) return; t.style.height = 'auto'; t.style.height = Math.min(132, t.scrollHeight) + 'px'; }
 function botaoManda() { const b = $('.manda-b'); if (b) { b.innerHTML = indoIA ? PARA_I : ENVIA; b.setAttribute('aria-label', indoIA ? 'Parar' : 'Mandar'); } }
 const contexto = () => ({hoje, cfg: E.cfg, pl, dia: vista === 'hoje' && dia >= hoje ? dia : hoje});
-/* saúde nunca espera a IA. frase curta que as regras entendem, também não. pergunta, pedido de treino diferente ou conversa comprida vão pra ela */
+/* o que a pessoa escreve é com a IA. só três coisas não esperam por ela: sinal de alarme, toque num botão daqui, e frase curta que só tem uma leitura.
+   regra que adivinha erra feio: "esquece a meia" já virou "quero uma meia" */
+const QDO = '(?: hoje| amanha| (?:na |no )?(?:segunda|terca|quarta|quinta|sexta|sabado|domingo))?', NA_HORA = [
+  `(?:hoje )?(?:eu )?(?:so )?(?:tenho|consigo|da)(?: so)? (?:uns )?\\d{2,3} ?(?:min|minutos)${QDO}`, `(?:hoje )?nao (?:da|vai dar|rola|vou correr|vou conseguir|consigo correr)${QDO}`,
+  `(?:hoje )?(?:eu )?(?:to|estou) (?:muito )?(?:mort|cansad|quebrad|acabad|exaust)[oa]${QDO}`, `(?:pega|pegar|vou pegar|troca por um) leve${QDO}`, `(?:hoje )?vou (?:de|na) esteira${QDO}`,
+  `quero (?:\\d{1,2} )?tiros? de \\d{3,4}(?: ?m(?:etros)?)?${QDO}`, '(?:corri|fiz) \\d{1,2}(?:[.,]\\d)?(?: ?km)?(?: hoje| ontem)?(?: em .{2,14})?(?: hoje| ontem)?', 'passa (?:o (?:treino )?de hoje )?pra (?:amanha|segunda|terca|quarta|quinta|sexta|sabado|domingo)',
+  'desfaz|desfazer|volta como (?:estava|era|tava)', '(?:to|estou) com (?:febre|gripe|covid|dengue)|(?:to|estou) gripad[oa]|(?:(?:to|estou) com )?dor (?:no|na) \\w+'].map(r => new RegExp(`^(?:${r})$`));
 function caminhoDe(t, ordens, toque) {
-  if (ordens.some(o => o.t === 'alarme' || o.t === 'mal')) return 'regra';
-  if (!temIA()) return 'regra'; if (!ordens.length) return 'ia'; if (toque) return ordens.every(o => /^(perg|fala|meta)$/.test(o.t)) ? 'ia' : 'regra';
-  if (/\?/.test(t) || ordens.every(o => /^(perg|fala|meta)$/.test(o.t)) || /^(por ?qu|como|qual|quanto|quando|sera|devo|posso|vale|o que|e se)\b/.test(semAc(t).trim())) return 'ia';
-  if (/\b(monta|cria|inventa|faz um|diferente|piramide|blocos?|mistura|combina|surpreende|sugere|ideia|me ajuda|acha)\w*/.test(semAc(t))) return 'ia';
-  return t.trim().split(/\s+/).length > 9 ? 'ia' : 'regra';
+  if (ordens.some(o => o.t === 'alarme')) return 'regra'; if (!temIA()) return 'regra';
+  if (toque) return ordens.length && !ordens.every(o => /^(perg|fala|meta)$/.test(o.t)) ? 'regra' : 'ia';
+  const c = semAc(t).toLowerCase().replace(/[^a-z0-9.,: ]/g, ' ').replace(/[.,: ]+$/, '').replace(/\s+/g, ' ').trim(); return ordens.length && NA_HORA.some(r => r.test(c)) ? 'regra' : 'ia';
 }
 function manda(txt, toque) {
   if (indoIA) { indoIA.abort(); return; }
@@ -89,14 +93,14 @@ async function pelaIA(t, ordens, antes) {
   const c = indoIA = new AbortController(), m = poe({q: 'ele', t: '', pensa: 1}); botaoManda();
   try {
     /* o que o app já sabe calcular sobre a pergunta vai junto, pra ela não chutar */
-    const conta = contaDe(t, ordens);
-    const r = await treinador(t, antes, {signal: c.signal, conta, aoTexto: x => { if (x && x !== m.t) { m.t = x; refaz(m); } }});
-    if (c.signal.aborted) return; indoIA = null; m.pensa = 0; m.t = r.fala; m.sugere = r.sugere; if (r.brutas.length && (r.ordens.length || r.lembra.length)) m.o = r.brutas; anotaIA(r);
+    const conta = contaDe(t, ordens), cuidado = cuidadoDe(ordens);
+    const r = await treinador(t, antes, {signal: c.signal, conta, cuidado, aoTexto: x => { if (x && x !== m.t) { m.t = x; refaz(m); } }});
+    if (c.signal.aborted) return; indoIA = null; m.pensa = 0; m.t = r.fala; m.sugere = r.sugere; m.abre = r.abre; if (r.brutas.length && (r.ordens.length || r.lembra.length)) m.o = r.brutas; anotaIA(r);
     const nota = [...r.notas, ...r.lembra.map(x => `Guardei: ${x}.`)].join(' '); if (nota) m.nota = nota;
     if (r.ordens.length) { M = {txt: t, ordens: r.ordens, esc: {}, m, pediu: r.pediu, regra: !r.fala}; resolve(); } else refaz(m);
   } catch (e) {
     if (e.code === 'parou') { if (!$('#papo')) { PP.splice(PP.indexOf(m), 1); return guardaPapo(); } m.pensa = 0; m.t ||= 'Parei.'; m.solta = 1; }
-    else if (ordens.length && !ordens.every(o => o.t === 'fala')) { indoIA = null; m.pensa = 0; m.t = ''; m.nota = `${(FALHA_IA[e.code] || FALHA_IA.erro).split('. ')[0]}. Respondi pelas regras do app.`; M = {txt: t, ordens, esc: {}, m, regra: true}; resolve(); return; }
+    else if (ordens.length && !ordens.every(o => o.t === 'fala')) { indoIA = null; m.pensa = 0; m.t = ''; m.nota = `${(FALHA_IA[e.code] || FALHA_IA.erro).split('. ')[0]}. Pelas regras do app, entendi assim. Confere antes.`; M = {txt: t, ordens, esc: {}, m, regra: true, pediu: false}; resolve(); return; }
     else { m.pensa = 0; m.t = FALHA_IA[e.code] || FALHA_IA.erro; m.falhou = e.code !== 'chave'; m.solta = 1; m.de = t; }
     refaz(m);
   } finally { if (indoIA === c) indoIA = null; botaoManda(); if (PP) guardaPapo(); }

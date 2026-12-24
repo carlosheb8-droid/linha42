@@ -50,6 +50,10 @@ function contaDe(txt, ordens) {
   if (!l.length) try { const o = ordens.filter(o => o.t === 'meta' || o.t === 'perg' && /^(dia|ritmo|falta|proxLongo|prazo|ou)$/.test(o.q)); if (o.length && o.length === ordens.length) { const q = aplica(copia(o), {hoje, cfg: E.cfg, feitos: E.feitos, pl}, {}); l = [...q.falas, ...q.pergs.map(x => responde(x, q))]; } } catch {}
   return l.filter(Boolean).join(' ');
 }
+/* o que é de saúde vai escrito pelas regras, e a IA tem que repassar */
+function cuidadoDe(ordens) {
+  try { const o = ordens.filter(o => o.t === 'mal' || o.t === 'fala' && /médico|gravidez/.test(o.txt || '')); return o.length ? aplica(copia(o), {hoje, cfg: E.cfg, feitos: E.feitos, pl}, {}).falas.join(' ') : ''; } catch { return ''; }
+}
 /* a matéria do recado de hoje: o treino, o que veio antes, o que vem depois */
 function materiaHoje() {
   const x = treinoEm(hoje), f = E.feitos[hoje], ult = corridasDe('', mais(hoje, -1)).pop(), prox = []; for (let d = mais(hoje, 1); prox.length < 2 && d <= pl.alvo.data; d = mais(d, 1)) if (treinoEm(d)) prox.push(d);
@@ -58,7 +62,7 @@ function materiaHoje() {
     ult && entre(ult, hoje) < 9 ? `Última corrida, ${diaF(ult)}: ${corridaF(ult)}.` : corridasDe().length ? `Não marca corrida há ${entre(ult, hoje)} dias.` : `${entre(E.cfg.inicio, hoje) < 1 ? 'É o primeiro dia do plano.' : 'Ainda não marcou nenhuma corrida.'}`,
     p.faltou.length ? `Nesta semana não marcou: ${p.faltou.map(diaF).join(', ')}.` : '', prox.length ? `Depois vem: ${prox.map(d => `${diaF(d)}, ${treinoF(treinoEm(d))}`).join('; ')}.` : '',
     lg && entre(hoje, lg.data) < 8 ? `O próximo longão, ${diaF(lg.data)}, tem ${num(lg.km)} km${topo && lg.km > topo + .2 ? ' e é o maior até aqui' : ''}.` : '', entre(hoje, pl.alvo.data) < 30 ? `Faltam ${entre(hoje, pl.alvo.data)} dias pra ${pl.alvo.nome}.` : `Fase do plano: ${FASE_TXT[pl.semanas[i].fase] || 'Base'}.`,
-    E.notas?.length ? `Ele pediu pra lembrar: ${E.notas.map(n => n.t).join('; ')}.` : ''].filter(Boolean).join('\n');
+    (n => n.length ? `Ele já contou: ${n.map(x => x.t).join('; ')}.` : '')((E.notas || []).filter(n => /dor|les[aã]o|joelho|canel|panturrilha|tend|fasci|quadril|lombar|tornozelo/i.test(n.t)))].filter(Boolean).join('\n');
 }
 /* a matéria do comentário da corrida: o que o plano pedia, o que saiu, as parecidas e o que vem */
 function materiaCorrida(d) {

@@ -18,4 +18,6 @@ async function abre({motor = process.env.MOTOR || 'webkit', w = 390, h = 844, qu
 /* passa pelo começo contando tudo de uma vez */
 const CONTA_TUDO = 'Quero a maratona de Buenos Aires. Corro 20 km por semana, terça, quinta, sábado e domingo, a maior foi 8 km. Fiz 10 km em 55:10';
 async function monta(x, txt = CONTA_TUDO) { const {p, passa} = x; await p.click('[data-v=quiz]'); await p.fill('#c-t', txt); await p.press('#c-t', 'Enter'); await passa(900); if (await p.locator('.pe [data-a=qfeito]').count()) { await p.click('.pe [data-a=qfeito]'); await passa(300); } await p.click('.pe [data-a=qmonta]'); await passa(2500); }
-module.exports = {serve, abre, PORTA, monta};
+/* toca num botão de frase pronta, que passa pelas regras. o que é digitado vai pra IA */
+const toca = (p, f) => p.evaluate(f => { const b = document.createElement('button'); b.dataset.a = 'ex'; b.dataset.t = f; document.querySelector('#papo').append(b); b.click(); }, f);
+module.exports = {serve, abre, PORTA, monta, toca};

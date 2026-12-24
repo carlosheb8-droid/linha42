@@ -124,6 +124,8 @@ function aplica(ordens, cx, esc = {}) {
       if (o.seg && o.km >= 3 && (!c.marca || vdot(o.km, o.seg) > vdot(c.marca.km, c.marca.seg) + .4)) { const v = esc.vale ?? null; r.perguntas.push({campo: 'vale', txt: `Foi valendo? ${num(o.km)} km em ${relogioDe(o.seg)} ${c.marca ? 'é melhor do que os seus ritmos de hoje' : 'já dá pra tirar os seus ritmos'}.`, ops: [[true, 'Sim, usa esse tempo'], [false, 'Não, só anota']], val: v}); if (v) c.marca = {km: o.km, seg: o.seg, em: o.l[0]}; if (v == null) { mexe(); continue; } }
       mexe(true);
     }
+    else if (o.t === 'desmarca') { for (const d of o.l) delete f[d]; r.falas.push('Apaguei esse registro.'); mexe(true); }
+    else if (o.t === 'alvo') { const q = c.provas.find(x => x.data === o.d); if (!q) { r.falas.push('Não achei essa prova no seu caminho.'); continue; } c.alvos = {...c.alvos, [idNovo(q.data, q.km)]: o.seg}; r.falas.push(`Alvo de ${relogioDe(o.seg)} em ${q.nome}. As passagens por km estão na página da prova, em Plano.`); mexe(); }
     else if (o.t === 'furo') { const l = o.l.filter(d => pl.dias[d] && !f[d]); if (!l.length) { r.falas.push(o.l[0] === hoje ? 'Hoje não tinha treino.' : 'Nesse dia não tinha treino.'); continue; } for (const d of l) f[d] = {nao: true}; r.furo = l; mexe(true); }
     else if (o.t === 'move') {
       const de = o.de;

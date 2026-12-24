@@ -96,6 +96,7 @@ const ACOES = {
   cola: async () => { let p; try { p = navigator.clipboard.readText(); } catch (e) { p = Promise.reject(e); } naMao = true; avisoR = ''; pinta(); let t = ''; try { t = (await p).trim(); } catch {} if (t && !$('#k')?.value) ligaRelogio(t); else $('#k')?.focus(); },
   liga: () => ligaRelogio(),
   desliga: desligaRelogio,
+  abretela: b => { const x = b.dataset.x; fecha(); if (x === 'forca' || x === 'aquecimento') { rotF = x === 'forca' ? 'a' : 'q'; return abrePag('forca'); } if (x === 'prova') { provaId = pl.alvo.id; return abrePag('prova'); } vai({relogio: 'relogio', mapa: 'viagem', plano: 'caminho'}[x]); },
   confere: async b => { b.querySelector('.fim').textContent = 'Conferindo…'; if (R.falta) await reconfere(); await sincroniza(true); if (vista === 'relogio') pinta(); },
   retrato: usaRetrato,
   semretrato: () => { R.retrato = null; guardaR(); pinta(); },
