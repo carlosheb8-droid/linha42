@@ -4,7 +4,7 @@ import {createHash} from 'node:crypto';
 import {createRequire} from 'node:module';
 const {transformSync} = createRequire(import.meta.url)('esbuild');
 const CASA = process.argv[2] || 'https://carlosheb8-droid.github.io/linha42/', S = n => le(`src/${n}`, 'utf8');
-const js = ['motor', 'provas', 'texto', 'mudar', 'relogio', 'tela', 'paradas', 'viagem', 'telas', 'guia', 'inicio'].map(n => S(n + '.js').replace(/^if \(typeof (?:module|require) .*$/gm, '')).join('\n').replace('@@CONFERE@@', S('confere.txt').trim());
+const js = ['motor', 'ajuste', 'provas', 'texto', 'mudar', 'relogio', 'tela', 'paradas', 'viagem', 'conversa', 'oficina', 'comeco', 'telas', 'guia', 'inicio'].map(n => S(n + '.js').replace(/^if \(typeof (?:module|require) .*$/gm, '')).join('\n').replace('@@CONFERE@@', S('confere.txt').trim());
 const min = transformSync(`(() => {\n${js}\n})();`, {minify: true, target: 'safari15', charset: 'utf8'}).code.trim().replace(/<\/script/g, '<\\/script'), css = transformSync(S('estilo.css'), {loader: 'css', minify: true, target: 'safari15', charset: 'utf8'}).code.trim();
 const html = S('index.html').replace('@@CSS@@', () => css).replace('@@JS@@', () => min).replaceAll('@@CASA@@', CASA);
 mkdirSync('pub', {recursive: true});

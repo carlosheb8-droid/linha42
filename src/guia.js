@@ -15,6 +15,7 @@ function folhaInstala() { abreFolha(`<div class="f-corpo">${topoFolha('Na tela d
 /* uma tela por passo. o app abre a página certa, espera a pessoa voltar e já mostra o próximo */
 let avisoR = '', ligando = false, naMao = false, acabou = false;
 const etapas = () => [...(ios && !instalado && !R.nav ? ['casa'] : []), 'conta', 'liga', 'chave'];
+const linhaPassos = (n, de) => `<div class="passo-linha" role="img" aria-label="Passo ${n + 1} de ${de}">${Array.from({length: de}, (_, i) => `<i class="${i <= n ? 'ja' : ''}${i === de - 1 ? ' fim' : ''}" style="left:${i / (de - 1) * 100}%"></i>`).join('')}</div>`;
 const sai = (u, t, cl = 'cheio largo') => `<a class="${cl} sai" data-sai href="${u}" target="_blank" rel="noopener">${t}</a>`;
 const LUGAR = {conta: 'https://intervals.icu/signup', liga: 'https://intervals.icu/settings/connections', chave: 'https://intervals.icu/settings'};
 function vRelogio() {

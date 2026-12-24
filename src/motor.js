@@ -62,8 +62,11 @@ const T_LIM = [[3, 1], [4, 1], [5, 1], [3, 2], [4, 2], [3, 3], [5, 2]], T_TIRO =
 const cabe = (t, max, k = 0) => { const l = t.filter(([n, d]) => n * d <= max + .01); return (l.length ? l : t.slice(0, 1))[Math.max(0, (l.length || 1) - 1 - k)]; };
 const kmT = d => d < 1 ? `${d * 1000} m` : `${String(d).replace('.', ',')} km`;
 const blocos = (tipo, nome, [n, d], z, desc, r, aq, so) => { const passos = [AQ(aq), X(n, P('Forte', {km: d}, z, 'forte'), TR(desc)), SO(so)]; return {tipo, nome: `${n} × ${kmT(d)}`, sub: nome, passos, km: arred(somaKm(passos, r)), porque: PORQUE[tipo === 'ritmo' ? 'ritmo' : tipo]}; };
-function forte(S, r) {
-  const {fase, cl, s, vol, k} = S, aq = vol >= 35 ? 2 : 1.5, so = vol >= 45 ? 2 : 1;
+/* o tipo que a pessoa prefere entra no lugar do rodízio, menos perto da prova */
+function forte(S0, r) {
+  const gosta = S0.cfg?.gosto?.tipo, S = S0; let {k} = S0;
+  if (gosta && gosta !== 'misto' && (S.fase === 'base' || S.fase === 'construcao' || S.k % 2)) { const f = doGosto(gosta, S, r); if (f) return f; }
+  const {fase, cl, s, vol} = S, aq = vol >= 35 ? 2 : 1.5, so = vol >= 45 ? 2 : 1;
   const lm = lim(vol * .15, 3, 10), tr = lim(vol * .11, 2, 6);
   if (fase === 'afia') { const n = cl === 'm' ? 3 : 4, d = cl === 'c' || cl === 'd' ? .4 : 1; return {...blocos('ritmo', `no ${RITMO[cl][1]}`, [n, d], RITMO[cl][0], cl === 'c' || cl === 'd' ? 1.5 : 2, r, 1.5, 1), porque: PORQUE.afia}; }
   if (fase === 'polimento') return cl === 'm' ? blocos('ritmo', 'no ritmo de maratona', s === 2 ? [3, 2] : [4, 1], 'p42', 2, r, aq, 1) : blocos('ritmo', `no ${RITMO[cl][1]}`, s === 2 ? [3, 1] : [4, 1], RITMO[cl][0], 2, r, aq, 1);
@@ -84,6 +87,14 @@ function forte(S, r) {
     return k % 3 === 1 ? blocos('tiro', 'forte', cabe(T_TIRO, tr), 'tiro', 2, r, aq, so) : blocos('ritmo', 'no ritmo de meia', cabe(T_MEIA, lm * 1.1, Math.max(0, 2 - k)), 'p21', 2, r, aq, so);
   }
   return k % 2 ? blocos('limiar', 'firme', cabe(T_LIM, lm * .8), 'limiar', 2, r, aq, so) : blocos('tiro', `no ${RITMO[cl][1]}`, cabe(T_CURTO, tr, Math.max(0, 1 - Math.floor(k / 3))), RITMO[cl][0], cl === 'c' ? 1.5 : 2, r, aq, so);
+}
+function doGosto(j, {vol, k, fase}, r) {
+  if (!['base', 'construcao', 'especifico'].includes(fase)) return null;
+  const aq = vol >= 35 ? 2 : 1.5, so = vol >= 45 ? 2 : 1, v = Math.min(3, Math.floor(k / 3)), monta = (tipo, nome, sub, ps) => ({tipo, nome, sub, passos: ps, km: arred(somaKm(ps, r)), porque: PORQUE[tipo]});
+  if (j === 'tiro') return blocos('tiro', 'forte', cabe(T_TIRO, lim(vol * .11, 2, 6), k % 2), 'tiro', 2, r, aq, so);
+  if (j === 'firme') return blocos('limiar', 'firme', cabe(T_LIM, lim(vol * .15, 3, 10), k % 2), 'limiar', 2, r, aq, so);
+  if (j === 'subida') { const n = [6, 8, 8, 10][v] + k % 2, sg = [20, 30, 40, 45][v]; return monta('subida', `${n} × ${sg} s`, 'na subida', [AQ(aq), X(n, P('Sobe', {seg: sg}, 'livre', 'forte'), P('Volta andando', {min: 1.5}, 'solto', 'descansa')), SO(1)]); }
+  const n = [8, 10, 12, 14][v] + k % 2; return monta('variado', `${n} × 1 min`, 'rápido e solto', [AQ(aq), X(n, P('Rápido', {min: 1}, 'livre', 'forte'), TR(1)), SO(1)]);
 }
 const leve = (km, retas) => retas ? {tipo: 'leve', nome: 'Leve', sub: 'com 6 retas no fim', km, passos: [P('Leve', {km: Math.max(1, km - 1)}, 'leve'), X(6, P('Reta', {seg: 20}, 'livre', 'forte'), P('Leve', {min: 1}, 'solto', 'descansa'))], porque: PORQUE.retas} : {tipo: 'leve', nome: 'Leve', km, passos: [P('Leve', {km}, 'leve')], porque: PORQUE.leve};
 function longao(km, fim) {
@@ -114,7 +125,7 @@ function simula(cfg, feitos, hoje, passo) {
   const picoV = cl => lim(Math.max(CL[cl].pico[nd] * aj, vol0 * 1.15 * aj), 10, CL[cl].teto[nd]);
   const r = ritmos(cfg, picoV(classe(alvo.km))), lv = r ? (r.leve[0] + r.leve[1]) / 2 : 420;
   /* longão de treino não passa de 3h20, por mais devagar que a pessoa corra */
-  const picoL = cl => Math.min(CL[cl].longo, Math.max(CL[cl].min, Math.floor(12000 / lv)), cl === 'm' ? 32 : 99);
+  const gt = cfg.gosto || {}, picoL = cl => Math.min(CL[cl].longo, Math.max(CL[cl].min, Math.floor(12000 / lv)), cl === 'm' ? 32 : 99, gt.teto || 99);
   const fora = s => (cfg.fora || []).find(f => s >= f.de && s <= f.ate && !f.corre), diasFora = (a, b) => { let n = 0; for (let i = 0; i <= entre(a, b); i++) if (fora(mais(a, i))) n++; return n; };
   let longos = [[mais(cfg.inicio, -3), maior0]], vols = [vol0, vol0, vol0, vol0], build = 0, kf = 0, faseAnt = '', andou = 0, teste = !cfg.marca, parado = 0, retV = 0, duro = '';
   const semanas = [], dias = {};
@@ -207,6 +218,7 @@ function compoe(S) {
     return sai.sort((a, b) => a.data < b.data ? -1 : 1);
   }
   if (!livres.length || vol < 2) return sai;
+  const nF = cfg.gosto?.fortes;
   if (prova) {
     /* véspera é folga; depois da prova também */
     const usa = livres.filter(d => d < mais(prova.data, -1)), q = fq === 'afia' ? usa.filter(d => entre(d, prova.data) >= 3 && entre(d, prova.data) <= 5 && !colado(d)).sort((a, b) => Math.abs(entre(a, prova.data) - 4) - Math.abs(entre(b, prova.data) - 4))[0] : null, n = Math.min(usa.length, cl === 'm' ? 3 : 4), us = usa.slice(-n);
@@ -232,11 +244,11 @@ function compoe(S) {
   while (outros.length > cabem) outros.splice(outros.indexOf([...outros].sort((a, b) => dist(a) - dist(b) || (a > b ? -1 : 1))[0]), 1);
   let q1 = null, q2 = null;
   if (S.teste && outros.length) { q1 = [...outros].filter(d => !colado(d)).sort((a, b) => dist(b) - dist(a))[0]; if (!q1 || dist(q1) < 2) { q1 = ld; L = 0; } const ps = [AQ(1.5), P('Valendo', {km: 5}, 'livre', 'forte'), SO(1)]; poe(q1, {tipo: 'teste', nome: 'Teste de 5 km', km: 7.5, passos: ps, porque: PORQUE.teste}); resto -= 7.5; }
-  else if (fq !== 'nada' && outros.length && vol >= 11) {
+  else if (fq !== 'nada' && nF !== 0 && outros.length && vol >= 11) {
     q1 = outros.filter(d => !colado(d) && dist(d) >= 2).sort((a, b) => dist(b) - dist(a) || (a < b ? -1 : 1))[0] || null;
     if (q1) { const f = forte({...S, fase: fq}, r); if (f.km <= resto - (outros.length - 1) * 2.5 || outros.length === 1) { poe(q1, f); resto -= f.km; } else q1 = null; }
     /* segundo treino forte só pra quem corre cinco dias ou mais, com volume */
-    if (q1 && outros.length >= 4 && vol >= 42 && (fq === 'construcao' || fq === 'especifico')) {
+    if (q1 && nF !== 1 && (nF === 2 ? outros.length >= 3 && vol >= 24 && fq !== 'polimento' : outros.length >= 4 && vol >= 42 && (fq === 'construcao' || fq === 'especifico'))) {
       q2 = outros.filter(d => d !== q1 && !colado(d) && Math.abs(entre(d, q1)) >= 2 && dist(d) >= 2).sort((a, b) => Math.abs(entre(b, q1)) - Math.abs(entre(a, q1)))[0] || null;
       if (q2) { const f = forte({...S, fase: fq, k: S.k + 1, vol: vol * .72}, r); poe(q2, f); resto -= f.km; }
     }
@@ -288,6 +300,9 @@ function agora(cfg, feitos, hoje, passado = {}) {
     const d = x.tipo === 'longo' ? op[op.length - 1] : op[0];
     if (d) { D[d] = {...x, data: d, veio: x.data}; D[x.data] = {...x, foi: d}; resta.splice(resta.indexOf(d), 1); } else D[x.data] = {...x, perdeu: true};
   }
+  /* o que a pessoa mudou em cada dia entra por cima do plano */
+  for (const d in cfg.ajustes || {}) if (D[d] && d >= hoje && !(d in passado && feitos[d])) D[d] = ajusta(D[d], cfg.ajustes[d], pl.r, classe(pl.alvo.km));
+  if (cfg.gosto?.medida === 'min') for (const d in D) { const x = D[d]; if (d < hoje || d in passado || x.tempo || x.tipo !== 'leve' && x.tipo !== 'longo') continue; const lv = pl.r ? (pl.r.leve[0] + pl.r.leve[1]) / 2 : 400; D[d] = {...x, tempo: Math.max(10, Math.round(x.km * lv / 300) * 5), passos: x.passos.map(p => { if (p.nome !== 'Leve' || !p.km) return p; const {km, ...o} = p; return {...o, min: Math.max(5, Math.round(km * lv / 300) * 5)}; })}; }
   for (const w of pl.semanas) { w.ses = []; for (let i = 0; i < 7; i++) { const x = D[mais(w.seg, i)]; if (x) w.ses.push(x); } }
   return pl;
 }
@@ -335,9 +350,14 @@ function explica(a, b, ca, cb) {
   if (ca.vol !== cb.vol) l.push(`Você parte de ${num(cb.vol)} km por semana.`);
   if (ca.dias.join() !== cb.dias.join()) l.push(`Você corre ${cb.dias.length} dias: ${lista(cb.dias.map(i => DIAC[i]))}.`);
   if (ca.longo !== cb.longo) l.push(`O longão passa pra ${DIAS[cb.longo]}.`);
+  const ga = ca.gosto || {}, gb = cb.gosto || {}, TP = {tiro: 'tiros', firme: 'ritmo firme', subida: 'subida', variado: 'variado', misto: 'um pouco de cada'};
+  if (ga.fortes !== gb.fortes) l.push(gb.fortes === 0 ? 'Sem treino forte. Fica só leve e longão.' : gb.fortes === 1 ? 'Um treino forte por semana.' : gb.fortes === 2 ? 'Dois treinos fortes por semana, quando cabe.' : 'O plano escolhe quantos treinos fortes cabem.');
+  if ((ga.tipo || 'misto') !== (gb.tipo || 'misto')) l.push(`O treino forte passa a ser mais de ${TP[gb.tipo || 'misto']}. Perto da prova, o ritmo dela continua entrando.`);
+  if (ga.teto !== gb.teto) l.push(gb.teto ? `Longão até ${gb.teto} km.` : 'O longão volta ao tamanho do plano.');
   for (const f of (cb.fora || []).filter(f => !(ca.fora || []).some(g => g.de === f.de && g.ate === f.ate && g.corre === f.corre))) {
     if (f.corre) { l.push(`${faixa(f.de, f.ate)}, fica tudo leve.`); continue; }
-    l.push(f.de === f.ate ? `${porExtenso(f.de)} vira folga.` : `${faixa(f.de, f.ate)}, nada de corrida.`);
+    const naProva = cb.provas.find(p => p.data >= f.de && p.data <= f.ate);
+    l.push(f.de === f.ate ? `${porExtenso(f.de)} vira folga.` : `${faixa(f.de, f.ate)}, ${naProva ? `só a prova, dia ${dt(naProva.data).getDate()}` : 'nada de corrida'}.`);
     const v = b.semanas.find(w => w.seg > f.ate), antes = v && a.semanas.find(w => w.seg === v.seg);
     if (v && entre(f.de, f.ate) >= 5 && antes && v.km < antes.km * .92) l.push(`Você volta com ${Math.round(v.km)} km na semana, em vez de ${Math.round(antes.km)}, e sobe aos poucos.`);
   }
@@ -357,4 +377,4 @@ function prazo(pl) {
   if (pl.nivel === 'apertado') return `Dá, mas é apertado. ${pl.apertou ? 'Os longões precisam crescer mais rápido do que o recomendado, e isso aumenta o risco de lesão.' : `O maior longão fica em ${L} km.`}`;
   return `Eu não faria esta ${n === 'maratona' || n === 'meia' ? n : 'prova'} neste prazo. O maior longão para em ${L} km${a.km > 30 ? ', pouco pra 42' : a.km > 15 ? ', pouco pra 21' : ''}.`;
 }
-if (typeof module !== 'undefined') module.exports = {p2, iso, dt, mais, entre, dsem, segunda, ritmos, vdot, tempoDe, plano, classe, alvoDe, modoDa, CL, NOMES, somaKm, kmT, RITMO, arred, agora, explica, prazo, porExtenso, curto, lista, roda, anota, num, pace, relogioDe, nomeKm, DIAS, DIAC, MES, MESC, FORTES, ehForte, vel, paceEm, lim, baixo, faixa, r5};
+if (typeof module !== 'undefined') module.exports = {P, X, AQ, SO, TR, PORQUE, T_LIM, T_TIRO, cabe, leve, longao, p2, iso, dt, mais, entre, dsem, segunda, ritmos, vdot, tempoDe, plano, classe, alvoDe, modoDa, CL, NOMES, somaKm, kmT, RITMO, arred, agora, explica, prazo, porExtenso, curto, lista, roda, anota, num, pace, relogioDe, nomeKm, DIAS, DIAC, MES, MESC, FORTES, ehForte, vel, paceEm, lim, baixo, faixa, r5};

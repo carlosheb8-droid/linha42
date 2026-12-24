@@ -1,5 +1,6 @@
 /* tela.js: o que fica guardado no aparelho, e os desenhos da linha */
 const $ = (s, e = document) => e.querySelector(s), $$ = (s, e = document) => [...e.querySelectorAll(s)];
+const gruda = h => h.replace(/>([^<]+)</g, (m, t) => `>${t.replace(/(\d) (km|min|m|s|semanas)\b/g, '$1\u00a0$2')}<`);
 const esc = t => String(t ?? '').replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
 const ios = /iPhone|iPad|iPod/.test(navigator.userAgent) || navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1;
 const instalado = navigator.standalone === true || matchMedia('(display-mode: standalone)').matches;
@@ -37,16 +38,21 @@ const calcula = () => { pl = roda(E, hoje); assenta(); };
 
 /* ---------- como cada treino se lê ---------- */
 const SINTO = {leve: 'dá pra conversar', limiar: 'firme, só frases curtas', tiro: 'forte, duas ou três palavras', p5: 'forte', p10: 'forte e controlado', p21: 'firme', p42: 'um pouco mais firme que o leve'};
-const mira = z => { const r = pl?.r; return z === 'solto' ? 'bem devagar' : z === 'livre' ? '' : !r ? SINTO[z] : z === 'leve' ? `${pace(r.leve[0])} a ${pace(r.leve[1])} por km` : `${pace(r[z])} por km`; };
+/* na esteira o que se lê é km/h. na trilha, só o esforço */
+let ondeX = '';
+const kmh = s => num(3600 / s), mira = z => { const r = pl?.r; return z === 'solto' ? 'bem devagar' : z === 'livre' ? '' : !r || ondeX === 'trilha' ? SINTO[z] : ondeX === 'esteira' ? (z === 'leve' ? `${kmh(r.leve[1])} a ${kmh(r.leve[0])} km/h` : `${kmh(r[z])} km/h`) : z === 'leve' ? `${pace(r.leve[0])} a ${pace(r.leve[1])} por km` : `${pace(r[z])} por km`; };
+const comHora = m => m < 60 ? `${m} min` : `${Math.floor(m / 60)}h${m % 60 ? p2(m % 60) : ''}`, LUGAR_T = {esteira: 'na esteira', pista: 'na pista', trilha: 'na trilha'};
 const quanto = p => p.km ? (p.km < 1 ? `${Math.round(p.km * 1000)} m` : `${num(p.km)} km`) : p.min ? `${num(p.min)} min` : `${p.seg} s`;
-const titulo = x => x.tipo === 'leve' ? `${num(x.km)} km leve` : x.tipo === 'longo' ? `Longão de ${num(x.km)} km` : x.nome;
+const titulo = x => x.tipo === 'leve' ? `${x.tempo ? comHora(x.tempo) : num(x.km) + ' km'} leve` : x.tipo === 'longo' ? `Longão de ${x.tempo ? comHora(x.tempo) : num(x.km) + ' km'}` : x.nome;
 /* quanto dura, só quando dá pra saber: com ritmo de verdade ou com treino marcado em minutos */
 function duracao(x) {
   const r = pl?.r, s = p => p.x ? p.x * p.de.reduce((a, q) => a + s(q), 0) : p.min ? p.min * 60 : p.seg ? p.seg : p.km * (r ? p.z === 'leve' ? (r.leve[0] + r.leve[1]) / 2 : p.z === 'solto' ? r.leve[1] : r[p.z] || r.limiar : NaN);
   return x.passos.reduce((a, p) => a + s(p), 0);
 }
-function resumo(x) {
+function resumo(x) { ondeX = x.onde || ''; const o = resumoT(x); ondeX = ''; if (x.onde) o.t = [o.t, LUGAR_T[x.onde]].filter(Boolean).join(', '); return o; }
+function resumoT(x) {
   const m = duracao(x), a = Math.round(m / 300) * 5, t = !Number.isFinite(m) ? '' : a < 60 ? `uns ${a || Math.round(m / 60)} min` : `perto de ${Math.floor(a / 60)}h${a % 60 ? p2(a % 60) : ''}`;
+  if (x.tempo) return {sub: mira('leve'), t: [x.tipo === 'leve' && x.sub, `uns ${num(x.km)} km`].filter(Boolean).join(', ')};
   if (x.tipo === 'leve') return {sub: mira('leve'), t: [x.sub, t].filter(Boolean).join(', ')};
   if (x.tipo === 'longo') return {sub: x.sub ? x.sub.replace(/ no ritmo$/, `${pl.r ? ' a ' : ', '}${mira(x.passos[1].z)}`) : mira('leve'), t};
   if (x.tipo === 'anda') return {sub: x.sub, t: `${x.min} min ao todo`};
@@ -56,15 +62,18 @@ function resumo(x) {
   return {sub: !pl.r && z.startsWith(x.sub) ? z : [x.sub, z && (pl.r ? 'a ' : '') + z].filter(Boolean).join(', '), t: [`${num(x.km)} km ao todo`, t].filter(Boolean).join(', ')};
 }
 /* os passos do treino, um por linha: [o que fazer, como, é a parte forte?] */
-function passosDe(x) {
+const voltas = km => { const v = km / .4, i = Math.floor(v), m = v - i; return Math.abs(m) > .01 && Math.abs(m - .5) > .01 ? '' : v === .5 ? 'meia volta' : `${i} ${i > 1 ? 'voltas' : 'volta'}${m ? ' e meia' : ''}`; };
+function passosDe(x) { ondeX = x.onde || ''; const l = passosT(x); ondeX = ''; return l; }
+function passosT(x) {
   return x.passos.map(p => {
     if (!p.x) return p.nome === 'Leve' ? [`${quanto(p)} leve`, mira('leve')] : p.nome === 'Ritmo' ? [`${quanto(p)} no ritmo`, mira(p.z), 1] : p.nome === 'Valendo' ? [`${quanto(p)} valendo`, 'forte do começo ao fim, sem disparar no primeiro km', 1] : [`${p.nome} ${quanto(p)}`, p.nome === 'Caminha' ? '' : mira(p.z), p.fase === 'forte'];
     const [f, d] = p.de, n = `${p.x} × ${quanto(f)}`;
-    if (f.nome === 'Sobe') return [`${n} subindo forte`, 'volta andando, sem pressa', 1];
+    if (f.nome === 'Sobe') return [`${n} subindo forte`, x.onde === 'esteira' ? 'com 6% a 8% de inclinação, e volta andando no plano' : 'volta andando, sem pressa', 1];
     if (f.nome === 'Reta') return [`${n} acelerando`, `com ${quanto(d)} leve no meio`, 1];
     if (f.nome === 'Rápido') return [`${n} rápido`, `com ${quanto(d)} de trote no meio`, 1];
     if (f.nome === 'Corre leve') return [`${n} correndo leve`, `com ${quanto(d)} andando no meio`, 1];
-    return [n, `${pl.r ? 'a ' : ''}${mira(f.z)}, com ${quanto(d)} de trote no meio`, 1];
+    const vt = x.onde === 'pista' && f.km ? voltas(f.km) : '';
+    return [n, `${vt ? vt + ', ' : ''}${pl.r && ondeX !== 'trilha' ? 'a ' : ''}${mira(f.z)}, com ${quanto(d)} de trote no meio`, 1];
   });
 }
 /* o desenho do treino: largura é tempo, altura é esforço */
@@ -73,7 +82,7 @@ function perfil(x) {
   const junta = p => { if (p.x) { for (let i = 0; i < p.x; i++) p.de.forEach(junta); return; } const s = p.min ? p.min * 60 : p.seg || p.km * ({limiar: 300, tiro: 280, p5: 285, p10: 300, p21: 310, p42: 325}[p.z] || 390); l.push([s, p.nome === 'Corre leve' ? .5 : p.nome === 'Caminha' ? .16 : N[p.z] || .4, p.fase === 'forte' && p.nome !== 'Corre leve' || p.nome === 'Corre leve']); };
   x.passos.forEach(junta);
   const T = l.reduce((a, p) => a + p[0], 0), W = 350, g = l.length > 24 ? 1.2 : 2.4; let a = 0;
-  return `<div class="perfil" aria-hidden="true"><svg viewBox="0 0 ${W} 76" preserveAspectRatio="none">${l.map(([s, h, f]) => { const w = s / T * W, r = `<rect x="${a.toFixed(1)}" y="${(76 - h * 74).toFixed(1)}" width="${Math.max(1, w - g).toFixed(1)}" height="${(h * 74 + 2).toFixed(1)}" fill="${f ? '#000' : CEU}"/>`; a += w; return r; }).join('')}</svg></div>`;
+  return `<div class="perfil" aria-hidden="true"><svg viewBox="0 0 ${W} 76" preserveAspectRatio="none">${l.map(([s, h, f]) => { const w = s / T * W, r = `<rect x="${a.toFixed(1)}" y="${(76 - h * 74).toFixed(1)}" width="${Math.max(1, w - g).toFixed(1)}" height="${(h * 74 + 2).toFixed(1)}" class="${f ? 'k' : 'c'}"/>`; a += w; return r; }).join('')}</svg></div>`;
 }
 
 /* ---------- a linha: uma barra por semana, uma estação por prova ---------- */

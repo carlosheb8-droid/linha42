@@ -23,9 +23,10 @@ function miraI(p, r) {
   const v = r[p.z]; return v ? ` ${pace(v - 8)}-${pace(v + 8)}/km Pace` : '';
 }
 const linhaI = (p, r) => `- ${p.nome} ${duraI(p)}${miraI(p, r)}${p.fase ? ` intensity=${FASE[p.fase]}` : ''}`;
-function treinoI(x, r) {
+function treinoI(x, rr) {
+  const r = /esteira|trilha/.test(x.onde) ? null : rr;
   const l = []; for (const p of x.passos) p.x ? l.push('', `${p.x}x`, ...p.de.map(q => linhaI(q, r)), '') : l.push(linhaI(p, r));
-  const nome = x.tipo === 'leve' || x.tipo === 'longo' ? `${x.nome} ${num(x.km)} km` : x.nome.replace(/ × /g, 'x') + (x.sub && x.tipo !== 'teste' ? ` ${x.sub}` : '');
+  const nome = x.tipo === 'leve' || x.tipo === 'longo' ? `${x.nome} ${x.tempo ? comHora(x.tempo) : num(x.km) + ' km'}` : x.nome.replace(/ × /g, 'x') + (x.sub && x.tipo !== 'teste' ? ` ${x.sub}` : '');
   return {nome, texto: x.porque + '\n\n' + l.join('\n').replace(/\n{3,}/g, '\n\n').trim()};
 }
 const liso = t => String(t || '').replace(/\r/g, '').replace(/[ \t]+$/gm, '').trim();

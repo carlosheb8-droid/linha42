@@ -56,10 +56,11 @@ const naViagem = () => Object.keys(E.feitos).filter(d => E.feitos[d].km && d <= 
 function assenta() {
   const a = pl.alvo, q = a.data + a.km, l = naViagem(), novas = l.filter(d => !(E.feitos[d].m >= 0)), base = d => { const x = pl.dias[d]; return x && !x.foi && !x.perdeu ? x.km : 0; };
   let F = faltaCorrer() + novas.reduce((s, d) => s + base(d), 0), andou = l.reduce((s, d) => s + (E.feitos[d].m || 0), 0);
-  const recomeca = () => { const c = cidadeDa(a), T = F + andou, fim = c ? c[0] : Math.min(FIM_BA, Math.round(T)); E.linha = {q, fim, de: Math.max(INI, fim - T)}; };
+  const recomeca = () => { const c = cidadeDa(a), T = F + andou, fim = c ? c[0] : E.linha?.q === q ? E.linha.fim : Math.min(FIM_BA, Math.round(T)); E.linha = {q, fim, de: Math.max(INI, fim - T)}; };
   if (E.linha?.q !== q) recomeca();
   let R = E.linha.fim - E.linha.de - andou;
-  if (F > 1 && !(R / F > .45 && R / F < 2.2)) { recomeca(); R = E.linha.fim - E.linha.de - andou; }
+  /* ficou longe demais pra quilometragem que resta: dá um salto pra frente. pra trás, nunca */
+  if (F > 1 && R / F > 2.2) { recomeca(); R = E.linha.fim - E.linha.de - andou; }
   for (const d of novas) { const f = E.feitos[d], k = F ? R / F : 1; f.m = d === a.data ? R : Math.max(0, Math.min(k * f.km, R - Math.min(a.km, R) * .9)); R -= f.m; F -= base(d); andou += f.m; }
 }
 function viagem() {
@@ -107,11 +108,11 @@ function brilho(d) {
 function pintaChegada() {
   const v = viagem(), f = E.feitos[C.d], {u, novas} = C, W = largura(), alt = lim(innerHeight * .25, 140, 240) | 0;
   C.alt = alt;
-  $('#chegada').innerHTML = `<div class="ch"><p class="mais"><b class="grande">+${num(f.km)}</b> km</p><div class="palco">${cenaSVG(C.ant, C.alvo, quantoAndou(C.vi ? C.b : C.a, C.ant, C.alvo), W, alt, C.vi && u || C.alvo === v.D)}</div>
+  $('#chegada').innerHTML = gruda(`<div class="ch"><p class="mais"><b class="grande">+${num(f.km)}</b> km</p><div class="palco">${cenaSVG(C.ant, C.alvo, quantoAndou(C.vi ? C.b : C.a, C.ant, C.alvo), W, alt, C.vi && u || C.alvo === v.D)}</div>
   <div class="conta"><h2 id="ch-h">${esc(v.chegou ? 'Você chegou' : u ? `Você chegou ${em(u[1])}` : `${kmC(v.em(v.prox))} km ${pra(v.prox[1])}`)}</h2>${u?.[3] ? `<p class="hist">${esc(u[3])}</p>` : ''}${novas.length > 1 ? `<p>Passou também por ${esc(lista(novas.slice(0, -1).map(p => nomeF(p[1]))))}.</p>` : ''}
   <p>${v.chegou ? `Foram ${kmV(v.correu)} km correndo até aqui.` : `${esc(brilho(C.d))} Faltam ${kmV(v.falta)} km até ${esc(v.ate)}.`}</p>
   ${f.rel ? `<p>${esc(R.disp || 'Lido do relógio')}${f.seg ? `, ${relogioDe(f.seg)}` : ''}.</p>` : ''}</div>
-  <div class="ch-pe">${f.rel ? '' : `<div class="feito"><strong>Quanto deu?</strong><button class="mm" data-a="chkm" data-n="-.5" aria-label="Menos meio km">−</button><output>${num(f.km)} km</output><button class="mm" data-a="chkm" data-n=".5" aria-label="Mais meio km">+</button></div>`}<button class="cheio largo" data-a="chfecha" autofocus>Continuar</button>${f.rel ? '' : '<button class="texto meio" data-a="chdesfaz">Desfazer</button>'}</div></div>`;
+  <div class="ch-pe">${f.rel ? '' : `<div class="feito"><strong>Quanto deu?</strong><button class="mm" data-a="chkm" data-n="-.5" aria-label="Menos meio km">−</button><output>${num(f.km)} km</output><button class="mm" data-a="chkm" data-n=".5" aria-label="Mais meio km">+</button></div>`}<button class="cheio largo" data-a="chfecha" autofocus>Continuar</button>${f.rel ? '' : '<button class="texto meio" data-a="chdesfaz">Desfazer</button>'}</div></div>`);
 }
 /* o trem anda do ponto antigo até o novo */
 function andaTrem() {

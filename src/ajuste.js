@@ -1,0 +1,95 @@
+/* ajuste.js: o treino de um dia, do jeito que a pessoa pediu. Parte sempre do original, então dá pra voltar */
+if (typeof require !== 'undefined' && typeof module !== 'undefined') Object.assign(globalThis, require('./motor.js'));
+/* segundos por km de cada esforço, pra quem ainda não tem ritmo medido */
+const CONTA = {leve: 400, solto: 450, limiar: 310, tiro: 285, p5: 290, p10: 305, p21: 320, p42: 335, livre: 320};
+const paceZ = (z, r) => !r ? CONTA[z] || 400 : z === 'leve' ? (r.leve[0] + r.leve[1]) / 2 : z === 'solto' ? r.leve[1] : r[z] || r.limiar;
+const tempoT = (passos, r) => passos.reduce((a, p) => a + (p.x ? p.x * tempoT(p.de, r) : p.min ? p.min * 60 : p.seg || p.km * paceZ(p.z, r)), 0);
+const ZONA = {limiar: 'firme', p21: 'no ritmo de meia', p10: 'no ritmo de 10 km', tiro: 'forte', p5: 'no ritmo de 5 km', p42: 'no ritmo de maratona'}, meioA = x => Math.round(x * 2) / 2;
+/* desmonta o treino em peças */
+function pecas(x) {
+  if (x.tipo === 'leve') return {jeito: 'leve', km: x.km, retas: x.passos.length > 1};
+  if (x.tipo === 'longo') return {jeito: 'longo', km: x.km, fim: x.passos[1] ? [x.passos[1].km, x.passos[1].z] : null};
+  if (x.tipo === 'teste' || x.tipo === 'prova' || x.tipo === 'anda') return {jeito: x.tipo};
+  if (x.pecas) return copiaO(x.pecas);
+  const aq = x.passos[0].km || 1.5, so = x.passos[x.passos.length - 1].km || 1, b = x.passos.find(p => p.x);
+  if (!b) return {jeito: 'ritmo', aq, corrido: x.passos[1].km, z: x.passos[1].z, so};
+  const f = b.de[0], d = b.de[1];
+  if (x.tipo === 'subida') return {jeito: 'subida', aq, n: b.x, seg: f.seg, so};
+  if (x.tipo === 'variado') return {jeito: 'variado', aq, n: b.x, cada: f.min, desc: d.min, so};
+  return {jeito: x.tipo === 'limiar' ? 'firme' : x.tipo, aq, n: b.x, dist: f.km, z: f.z, desc: d.min, so};
+}
+const copiaO = o => JSON.parse(JSON.stringify(o));
+/* e monta de novo */
+function montaT(m, r) {
+  const fecha = (tipo, nome, sub, passos, porque) => ({tipo, nome, sub, passos, km: arred(somaKm(passos, r)), porque: porque || PORQUE[tipo], pecas: m});
+  if (m.jeito === 'leve') return {...leve(Math.max(1, m.km), m.retas && m.km >= 3)};
+  if (m.jeito === 'longo') return longao(m.km, m.fim && m.km >= m.fim[0] + 5 ? m.fim : null);
+  if (m.jeito === 'progressivo') { const a = arred(m.km * .5), b = arred(m.km * .3), c = Math.max(.5, meioA(m.km - a - b)); return {...fecha('limiar', `${num(m.km)} km progressivo`, 'do leve ao firme', [P('Leve', {km: a}, 'leve'), P('Sobe o ritmo', {km: b}, 'p42', 'forte'), P('Firme', {km: c}, 'limiar', 'forte')], 'Começa fácil e termina firme. Ensina a guardar perna.'), km: m.km}; }
+  const ab = AQ(m.aq), fc = m.so ? [SO(m.so)] : [], n = m.n;
+  if (m.jeito === 'subida') return fecha('subida', `${n} × ${m.seg} s`, 'na subida', [ab, X(n, P('Sobe', {seg: m.seg}, 'livre', 'forte'), P('Volta andando', {min: 1.5}, 'solto', 'descansa')), ...fc]);
+  if (m.jeito === 'variado') return m.cada >= 4 ? fecha('limiar', `${n} × ${num(m.cada)} min`, 'firme', [ab, X(n, P('Forte', {min: m.cada}, 'limiar', 'forte'), TR(m.desc)), ...fc]) : fecha('variado', `${n} × ${num(m.cada)} min`, 'rápido e solto', [ab, X(n, P('Rápido', {min: m.cada}, 'livre', 'forte'), TR(m.desc)), ...fc]);
+  if (m.corrido) return fecha('ritmo', `${num(m.corrido)} km no ritmo`, ZONA[m.z]?.replace(/^no ritmo de/, 'de').replace('de maratona', 'da maratona') || '', [ab, P('Ritmo', {km: m.corrido}, m.z, 'forte'), ...fc]);
+  return fecha(m.jeito === 'firme' ? 'limiar' : m.jeito, `${n} × ${kmT(m.dist)}`, ZONA[m.z] || 'forte', [ab, X(n, P('Forte', {km: m.dist}, m.z, 'forte'), TR(m.desc)), ...fc]);
+}
+/* outro tipo de treino, com mais ou menos o mesmo tamanho do que estava no dia */
+function outroJeito(j, km, cl) {
+  const aq = km >= 9 ? 2 : 1.5, S = lim(km * .45, 2, 10), T = lim(km * .36, 1.6, 6);
+  if (j === 'leve') return {jeito: 'leve', km: arred(km)};
+  if (j === 'progressivo') return {jeito: 'progressivo', km: Math.max(4, arred(km))};
+  if (j === 'subida') return {jeito: 'subida', aq, n: lim(Math.round(km), 6, 12), seg: 30, so: 1};
+  if (j === 'variado') return {jeito: 'variado', aq, n: lim(Math.round(km * 1.3), 6, 15), cada: 1, desc: 1, so: 1};
+  if (j === 'ritmo') return {jeito: 'ritmo', aq, corrido: lim(Math.round(km * .5), 2, 12), z: RITMO[cl][0], so: 1};
+  if (j === 'firme') { const [n, d] = cabe(T_LIM, S); return {jeito: 'firme', aq, n, dist: d, z: 'limiar', desc: 2, so: 1}; }
+  const [n, d] = cabe(T_TIRO, T); return {jeito: 'tiro', aq, n, dist: d, z: 'tiro', desc: d <= .4 ? 1.5 : 2, so: 1};
+}
+/* x: o treino do plano. a: o que a pessoa pediu. devolve o treino novo, com o original guardado dentro */
+function ajusta(x, a, r, cl = 'm') {
+  if (!x || !a || x.tipo === 'prova' || x.foi || x.perdeu) return x;
+  const orig = x.orig || x; let m = pecas(orig);
+  if (m.jeito === 'teste' || m.jeito === 'anda') { if (!a.jeito && !a.min) return {...orig, ...(a.onde && {onde: a.onde}), orig, aj: a}; m = {jeito: 'leve', km: Math.max(3, Math.min(orig.km, 6))}; if (orig.tipo === 'anda' && !a.jeito) return orig; }
+  if (a.jeito && a.jeito !== m.jeito) m = outroJeito(a.jeito, Math.min(orig.km, orig.tipo === 'longo' ? 12 : 99), cl);
+  const bloco = () => 'n' in m, total = () => montaT(m, r).km, tempo = () => tempoT(montaT(m, r).passos, r) / 60;
+  /* tamanho do tiro: um só é livre, os outros se ajeitam pra não virar loucura */
+  if (a.dist && 'dist' in m) { const S = m.n * m.dist; m.dist = a.dist; m.z = m.jeito === 'tiro' && a.dist >= 1.6 ? 'limiar' : m.z; m.n = a.n || lim(Math.round(S / a.dist), 3, 16); m.desc = a.dist <= .25 ? 1 : a.dist <= .4 ? 1.5 : 2; }
+  if (a.cada) { m.cada = a.cada; m.desc = a.cada >= 4 ? 2 : m.desc; } if (a.seg && 'seg' in m) m.seg = a.seg;
+  if (a.n && bloco()) m.n = a.n;
+  if (a.desc && 'desc' in m) m.desc = a.desc; if (a.maisDesc && 'desc' in m) m.desc = lim(m.desc + a.maisDesc * .5, .5, 5);
+  if (a.aq && 'aq' in m) m.aq = a.aq;
+  if (a.forca < 0) { if (bloco()) { m.n = Math.max(2, Math.floor(m.n * .7)); if (m.z === 'tiro') m.z = 'p10'; else if (m.z === 'limiar') m.z = 'p21'; } else if (m.corrido) m.corrido = Math.max(2, Math.round(m.corrido * .7)); else { m.km = Math.max(2, arred(m.km * .7)); m.retas = false; m.fim = null; } }
+  if (a.forca > 0) { if (bloco()) m.n += Math.max(1, Math.round(m.n * .2)); else if (m.corrido) m.corrido += Math.max(1, Math.round(m.corrido * .2)); else if (m.jeito === 'longo') m.fim = m.fim || [lim(Math.round(m.km * .2), 1, 5), 'p42']; else { m.km = arred(m.km * 1.15); m.retas = m.jeito === 'leve'; } }
+  const alvo = a.km || (a.soma ? Math.max(1, orig.km + a.soma) : 0);
+  if (!('km' in m) && alvo > orig.km * 1.6) m = {jeito: 'leve', km: alvo};
+  if (alvo) { if ('km' in m) m.km = alvo; else for (let g = 0; g < 60 && Math.abs(total() - alvo) >= .75; g++) { const falta = alvo - total(); if (falta > 0) { if (m.aq < 3) m.aq += .5; else if (m.so < 2.5) m.so += .5; else if (m.corrido) m.corrido += 1; else m.n++; } else if (m.so > .5) m.so -= .5; else if (m.aq > 1) m.aq -= .5; else if (m.corrido > 2) m.corrido -= 1; else if (m.n > 2) m.n--; else break; } }
+  /* cabe no tempo: corta primeiro o que menos importa, e a parte forte por último */
+  if (a.min) {
+    if ('km' in m) { const p = 60 / paceZ('leve', r); m.km = Math.max(1, Math.floor(a.min * p * 2 + .15) / 2); if (m.km > 6 && m.jeito !== 'progressivo') m.km = Math.floor(m.km + .2); m.retas = m.retas && a.min >= 25; if (m.fim && m.fim[0] > m.km * .35) m.fim = null; }
+    else {
+      for (let g = 0; g < 80 && tempo() > a.min + 1; g++) { if (m.so > .5) m.so -= .5; else if (m.aq > 1) m.aq -= .5; else if (m.corrido > 1) m.corrido -= 1; else if (m.n > (m.dist >= .8 ? 2 : 3)) m.n--; else if (m.dist > .4) { m.dist = m.dist > 1 ? 1 : .4; m.n = 4; } else if (m.n > 2) m.n--; else break; }
+      if (tempo() > a.min + 4) m = {jeito: 'leve', km: Math.max(1, Math.floor(a.min * 60 / paceZ('leve', r) * 2) / 2)};
+      else for (let g = 0; g < 40 && tempo() < a.min - 6; g++) { if (m.aq < 3) m.aq += .5; else if (m.so < 2.5) m.so += .5; else if (m.corrido) m.corrido += 1; else m.n++; }
+    }
+  }
+  const y = montaT(m, r);
+  return {data: x.data, ...y, ...(x.extra && {extra: true}), ...(x.veio && {veio: x.veio}), ...(a.onde && a.onde !== 'rua' && {onde: a.onde}), orig, aj: a, pecas: m};
+}
+/* junta um pedido novo com o que já tinha sido mudado no dia. trocar o tipo ou o tempo derruba o que não faz mais sentido */
+function somaAjuste(v = {}, a) {
+  const o = {...v};
+  if (a.jeito) for (const k of ['n', 'dist', 'cada', 'seg', 'desc', 'aq', 'maisDesc', ...(a.forca ? [] : ['forca'])]) delete o[k];
+  if (a.min) { delete o.km; delete o.soma; } if (a.km || a.soma) { delete o.min; delete o[a.km ? 'soma' : 'km']; }
+  if (a.forca) delete o.min;
+  /* mexeu nas peças: o tempo e a distância pedidos antes deixam de mandar */
+  if ((a.n || a.dist || a.cada || a.seg || a.desc || a.aq) && !a.min && !a.km) { delete o.min; delete o.km; delete o.soma; if (a.n || a.dist) delete o.forca; }
+  Object.assign(o, a); if (a.maisDesc && v.maisDesc) o.maisDesc = v.maisDesc + a.maisDesc; if (a.soma && v.soma) o.soma = v.soma + a.soma;
+  if (o.onde === 'rua') delete o.onde; if (o.forca === 0) delete o.forca;
+  return o;
+}
+/* o que vale um aviso, sem impedir ninguém */
+function avisoDoAjuste(y, pl) {
+  if (!y?.orig || !y.pecas) return '';
+  const i = pl.semanas.findIndex(w => y.data >= w.seg && y.data <= w.dom), w = pl.semanas[i], antes = pl.semanas.slice(Math.max(0, i - 4), i).flatMap(s => s.ses.map(x => x.km)), maior = Math.max(8, ...antes, y.orig.km), S = y.pecas.n && y.pecas.dist ? y.pecas.n * y.pecas.dist : 0;
+  if (y.km > maior * 1.25 && y.km > y.orig.km + 2) return `São ${num(y.km)} km, e o seu maior até aqui é ${num(maior)}. Eu iria até ${num(Math.floor(maior * 1.1 + .5))}.`;
+  if (S > Math.max(6, (w?.km || 30) * .22)) return `São ${num(S)} km de parte forte. Pro seu volume é muito: eu faria ${Math.max(2, Math.floor(Math.max(4, (w?.km || 30) * .16) / y.pecas.dist))}.`;
+  return '';
+}
+if (typeof module !== 'undefined') module.exports = {ajusta, somaAjuste, pecas, montaT, tempoT, avisoDoAjuste, paceZ};

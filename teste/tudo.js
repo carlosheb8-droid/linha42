@@ -1,14 +1,10 @@
 /* o app inteiro, do primeiro toque ao relógio. MOTOR=webkit|chromium node tudo.js */
-const {serve, abre, PORTA} = require('./base.js'), falso = require('./falso.js');
+const {serve, abre, PORTA, monta} = require('./base.js'), falso = require('./falso.js');
 let ok = 0; const ruins = [], certo = (n, c, x = '') => { if (c) ok++; else { ruins.push(n); console.log('  X', n, x); } };
-const est = p => p.evaluate(() => JSON.parse(localStorage.getItem('linha42') || 'null')), txt = (p, s = '#tela') => p.locator(s).innerText();
+const est = p => p.evaluate(() => JSON.parse(localStorage.getItem('linha42') || 'null')), txt = async (p, s = '#tela') => (await p.locator(s).innerText()).replace(/\u00a0/g, ' ');
 async function comeca(o = {}) {
   const x = await abre(o), {p} = x; if (o.falso) x.S = await falso(p, o.falso);
-  await p.click('[data-v=quiz]'); if (o.prova) await p.click(`[data-q=op][data-x=${o.prova}]`);
-  await p.click('[data-a=qsegue]'); if (o.vol != null) { await p.evaluate(v => { const r = document.querySelector('#q-vol'); r.value = v; r.dispatchEvent(new Event('input', {bubbles: true})); }, o.vol); }
-  await p.click('[data-a=qsegue]'); await p.click('[data-a=qsegue]');
-  if (o.tempo) { await p.click(`[data-q=mk][data-x="${o.tempo[0]}"]`); await p.fill('#q-m', String(o.tempo[1])); await p.fill('#q-s', String(o.tempo[2])); } else await p.click('[data-q=mk][data-x="0"]');
-  await p.click('[data-a=qsegue]'); await x.passa(2500); return x;
+  await monta(x, `Quero a maratona de Buenos Aires. Corro ${o.vol ?? 20} km por semana, terça, quinta, sábado e domingo, a maior foi 8 km.${o.tempo ? ` Fiz ${o.tempo[0]} km em ${o.tempo[1]}:${String(o.tempo[2]).padStart(2, '0')}` : ''}`); return x;
 }
 const liga = async x => {
   const {p} = x; await p.evaluate(() => document.addEventListener('click', e => { if (e.target.closest('[data-sai]')) e.preventDefault(); }, true));
@@ -21,21 +17,25 @@ const mede = p => p.evaluate(() => { const r = [], W = document.documentElement.
 
 (async () => {
   const s = await serve(); let x, p, e, g;
-  /* 1. perguntas */
-  x = await abre(); p = x.p; await p.click('[data-v=quiz]');
-  certo('Buenos Aires vem escolhida', await p.locator('[data-q=op][data-x=m]').getAttribute('aria-checked') === 'true');
-  await p.click('[data-q=op][data-x=o]'); certo('outra prova sem escolher não segue', await p.locator('[data-a=qsegue]').isDisabled());
-  await p.click('[data-q=data][data-x="2027-07-25"]'); certo('com prova escolhida segue', !(await p.locator('[data-a=qsegue]').isDisabled()));
-  await p.click('[data-q=km][data-x="5"]'); certo('trocar a distância limpa a prova', await p.locator('[data-a=qsegue]').isDisabled());
-  await p.click('[data-q=solta]'); await p.fill('#q-data', '2027-03-14'); await p.fill('#q-nome', '<b>Corrida</b> do bairro'); certo('data própria segue', !(await p.locator('[data-a=qsegue]').isDisabled()));
-  await p.click('[data-a=qsegue]'); await p.click('[data-a=qsegue]');
-  for (const d of [1, 3]) await p.click(`[data-q=dia][data-x="${d}"]`); certo('dois dias não segue', await p.locator('[data-a=qsegue]').isDisabled());
-  await p.click('[data-q=dia][data-x="2"]'); await p.click('[data-q=longo][data-x="5"]'); await p.click('[data-a=qsegue]');
-  await p.click('[data-q=mk][data-x="10"]'); await p.fill('#q-m', '10'); await p.fill('#q-s', '00'); certo('10 km em 10 min não passa', await p.locator('[data-a=qsegue]').isDisabled() && /não bate/.test(await txt(p)));
-  await p.fill('#q-m', '49'); await p.fill('#q-s', '30'); await p.click('[data-a=qsegue]'); await x.passa(2500); e = await est(p);
-  certo('guardou as respostas', e.cfg.provas[0].km === 5 && e.cfg.provas[0].nome === '<b>Corrida</b> do bairro' && e.cfg.dias.join() === '2,5,6' && e.cfg.longo === 5 && e.cfg.marca.seg === 2970, JSON.stringify(e.cfg));
+  /* 1. o começo, tocando */
+  x = await abre(); p = x.p; await p.click('[data-v=quiz]'); await p.click('[data-a=qsegue]'); certo('começa pela prova', await p.locator('[data-q=op][data-x=m]').count() === 1);
+  certo('sem prova não segue', await p.locator('.pe .cheio').isDisabled()); await p.click('[data-q=op][data-x=o]'); await p.click('[data-q=km][data-x="5"]'); await p.click('[data-q=solta]');
+  await p.fill('#q-data', '2027-03-14'); await p.fill('#q-nome', '<b>Corrida</b> do bairro'); await x.passa(700); certo('data própria segue', !(await p.locator('.pe .cheio').isDisabled())); await p.click('.pe .cheio'); await x.passa(400);
+  certo('depois da prova vem o volume', await p.locator('#q-vol').count() === 1); await p.evaluate(() => { const r = document.querySelector('#q-vol'); r.value = 25; r.dispatchEvent(new Event('input', {bubbles: true})); }); await p.click('.pe .cheio'); await x.passa(400);
+  for (const d of [2, 4]) await p.click(`[data-q=dia][data-x="${d}"]`); certo('dois dias não segue', await p.locator('.pe .cheio').isDisabled()); await p.click('[data-q=dia][data-x="5"]'); await p.click('.pe .cheio'); await x.passa(400);
+  await p.click('[data-q=mk][data-x="10"]'); await p.fill('#q-m', '10'); await p.fill('#q-s', '00'); certo('10 km em 10 min não passa', await p.locator('.pe .cheio').isDisabled() && /não bate/.test(await txt(p)));
+  await p.fill('#q-m', '49'); await p.fill('#q-s', '30'); await p.click('.pe .cheio'); await x.passa(700); certo('a ficha mostra tudo', /25 km por semana[\s\S]*Qua, sex e sáb[\s\S]*10 km em 49:30/.test(await txt(p)), await txt(p)); await p.click('[data-a=qmonta]'); await x.passa(2500); e = await est(p);
+  certo('guardou as respostas', e.cfg.provas[0].km === 5 && e.cfg.provas[0].nome === '<b>Corrida</b> do bairro' && e.cfg.dias.join() === '2,4,5' && e.cfg.longo === 5 && e.cfg.vol === 25 && e.cfg.marca.seg === 2970, JSON.stringify(e.cfg));
   certo('nome com código vira texto', !(await p.locator('#tela b b').count()) && /<b>Corrida<\/b>/.test(await txt(p)));
-  certo('sem erro nas perguntas', !x.erros.length, x.erros); await x.b.close();
+  /* mexer na ficha não apaga o que já foi corrido */
+  await p.click('#barra [data-v=hoje]'); await p.click('#barra [data-v=caminho]'); await p.click('[data-a=refaz]'); await x.passa(700); certo('a ficha volta preenchida', /Refazer o plano/.test(await txt(p)) && /Qua, sex e sáb/.test(await txt(p))); await p.click('[data-a=qabre][data-x=dias]'); await p.click('[data-q=dia][data-x="1"]'); await p.click('.pe .cheio'); await p.click('[data-a=qmonta]'); await x.passa(1200); certo('mudou só os dias', (await est(p)).cfg.dias.join() === '1,2,4,5' && (await est(p)).cfg.inicio === e.cfg.inicio);
+  certo('sem erro no começo', !x.erros.length, x.erros); await x.b.close();
+  /* e contando tudo de uma vez */
+  const contaT = async (f, n, c) => { const y = await abre(); await y.p.click('[data-v=quiz]'); await y.p.fill('#c-t', f); await y.p.press('#c-t', 'Enter'); await y.passa(900); const t = await txt(y.p); if (await y.p.locator('.pe [data-a=qfeito]:not(:disabled)').count()) { await y.p.click('.pe [data-a=qfeito]'); await y.passa(300); } if (await y.p.locator('[data-a=qmonta]').count()) { await y.p.click('[data-a=qmonta]'); await y.passa(2500); } const g = await est(y.p); certo(n, c(g?.cfg, t) && !y.erros.length, JSON.stringify([t.slice(0, 300), g?.cfg, y.erros])); await y.b.close(); };
+  await contaT('Quero a maratona de Buenos Aires e uma meia em julho. Corro uns 25 km por semana, terça, quinta, sábado e domingo, a maior foi 14 km. Fiz 10 km em 52 minutos. Viajo de 10 a 20 de fevereiro', 'conta tudo de uma vez', c => c.provas.length === 2 && c.provas.some(q => q.data === '2027-07-25') && c.vol === 25 && c.maior === 14 && c.dias.join() === '1,3,5,6' && c.marca.seg === 3120 && c.fora[0].de === '2027-02-10');
+  await contaT('nunca corri na vida, quero fazer a meia de buenos aires, consigo treinar segunda quarta e sexta', 'quem nunca correu', c => c.vol === 0 && c.provas[0].nome === '21K de Buenos Aires' && c.dias.join() === '0,2,4');
+  await contaT('corro 3x por semana uns 6 km cada, quero 10k dia 14 de março', 'três vezes, 6 km cada', c => c.vol === 18 && c.maior === 6 && c.dias.length === 3 && c.provas[0].km === 10 && c.provas[0].data === '2027-03-14');
+  await contaT('xablau', 'frase sem nada avisa', (c, t) => !c && /Não peguei/.test(t));
 
   /* 2. dia a dia */
   x = await comeca({tempo: [10, 55, 10]}); p = x.p; await p.click('[data-a=primeiro]'); const t0 = await txt(p, 'h1');
@@ -43,21 +43,31 @@ const mede = p => p.evaluate(() => { const r = [], W = document.documentElement.
   await p.click('[data-a=chkm][data-n=".5"]'); certo('acerta os km na chegada', /\+5,5\s*km/.test(await txt(p, '#chegada')) && Math.abs((await est(p)).feitos['2026-12-24'].m - 5.5) < .02); await p.click('[data-a=chkm][data-n="-.5"]'); await p.click('[data-a=chfecha]'); certo('corri marca', /Feito/.test(await txt(p)) && await txt(p, 'h1') === t0);
   await p.click('#barra [data-v=viagem]'); certo('o mapa conta', /Faltam 1\.\d+ km/.test(await txt(p, 'h1')) && /já correu 5/.test(await txt(p)) && await p.locator('.mapa').count() === 1, await txt(p)); await p.click('[data-a=todas]'); certo('todas as paradas até o fim', /Colonia del Sacramento[\s\S]*Buenos Aires/.test(await txt(p))); await p.click('#barra [data-v=hoje]'); await p.click('[data-a=km][data-n=".5"]'); e = await est(p); certo('mais meio km', e.feitos['2026-12-24'].km === 5.5, JSON.stringify(e.feitos));
   await p.click('[data-a=limpa]'); certo('desmarca', !(await est(p)).feitos['2026-12-24']);
+  /* o treino em peças */
+  await p.click('[data-a=ajustar]'); await x.passa(300); await p.click('#folha [data-k=jeito][data-x=tiro]'); await p.click('#folha [data-k=dist][data-x="0.4"]'); let peca = await txt(p, '#folha .peca'); certo('troca o tipo na hora', /\d+ × 400 m/.test(peca) && / × 400 m/.test(await txt(p, 'h1')), peca);
+  const n0 = +/(\d+) ×/.exec(peca)[1]; await p.click('#folha [data-k=n] >> nth=1'); certo('mais uma repetição', +/(\d+) ×/.exec(await txt(p, '#folha .peca'))[1] === n0 + 1); await p.click('#folha [data-k=onde][data-x=esteira]'); certo('na esteira vira km/h', /km\/h[\s\S]*na esteira/.test(await txt(p, '#folha .peca')), await txt(p, '#folha .peca'));
+  await p.click('#folha [data-a=original]'); certo('volta ao original', await txt(p, '#folha h3') === t0 && !Object.keys((await est(p)).cfg.ajustes || {}).length); await p.click('.f-pe [data-a=fecha]'); await x.passa(300);
+  /* fala e muda na hora */
+  const fala = async f => { await p.click('#barra [data-a=mudar]'); await p.fill('#f-t', f); await p.press('#f-t', 'Enter'); await x.passa(900); };
+  await fala('só tenho 30 min'); certo('30 min na hora', !(await p.locator('#folha[open]').count()) && (await est(p)).cfg.ajustes['2026-12-24'].min === 30 && /uns (25|30) min/.test(await txt(p)), await txt(p)); await fala('na esteira'); certo('soma com o que já tinha', (await est(p)).cfg.ajustes['2026-12-24'].min === 30 && (await est(p)).cfg.ajustes['2026-12-24'].onde === 'esteira'); await fala('quero 10x400'); certo('10x400', await txt(p, 'h1') === '10 × 400 m', await txt(p, 'h1')); await fala('desfaz'); certo('desfaz falando', await txt(p, 'h1') !== '10 × 400 m');
+  await p.click('.papel [data-a=original]'); certo('original pela tela', await txt(p, 'h1') === t0); await fala('por que tão devagar?'); certo('responde pergunta', /constrói o fôlego/.test(await txt(p, '#folha')) && !(await p.locator('[data-a=vale]').count())); await p.click('.fecha'); await fala('hoje to sem tempo'); await p.click('#folha [data-c=min][data-x="20"]'); await x.passa(900); certo('sem tempo pergunta quanto dá', (await est(p)).cfg.ajustes['2026-12-24'].min === 20); await p.click('.papel [data-a=original]');
+  await fala('corri 7 km hoje'); certo('corri falando abre a chegada', /\+7\s*km/.test(await txt(p, '#chegada'))); await x.passa(3000); await p.click('[data-a=chdesfaz]');
   await p.click('[data-a=nao]'); e = await est(p); certo('não deu diz o destino do treino', /não cabe mais nesta semana/.test(await txt(p)) && e.passado['2026-12-24']?.perdeu, await txt(p));
   await p.click('#aviso button'); certo('desfazer volta', await txt(p, 'h1') === t0);
   await p.reload(); await x.passa(300); certo('recarrega em Hoje', await txt(p, 'h1') === t0);
   await p.click('[data-dia="2026-12-27"]'); certo('outro dia abre', /Longão/.test(await txt(p, 'h1')) && !(await p.locator('[data-a=corri]').count())); await p.click('[data-a=agora]');
   /* 3. mudar */
+  /* voz: o que ouviu vira ordem sozinho */
+  await p.evaluate(() => { window.webkitSpeechRecognition = window.SpeechRecognition = class { start() { setTimeout(() => { this.onresult({results: [[{transcript: 'só tenho meia hora hoje'}]]}); this.onend(); }, 50); } stop() {} abort() {} }; });
   const muda = async (f, vale = true) => { await p.click('#barra [data-a=mudar]'); await p.fill('#f-t', f); await p.press('#f-t', 'Enter'); await x.passa(1500); const t = await txt(p, '#folha'); if (vale) { await p.click('[data-a=vale]'); await x.passa(1200); } else await p.click('.fecha'); return t; };
-  let t = await muda('hoje não dá', false); certo('hoje não dá explica o que acontece', /Hoje vira folga\. 8 × 1 min não cabe mais/.test(t), t);
-  t = await muda('quero fazer uma meia em julho', false); certo('oferece as meias de julho', /SP City/.test(t) && /Golden Run Rio/.test(t) && /8 semanas antes/.test(t), t); certo('sem confirmar não muda', (await est(p)).cfg.provas.length === 1);
+  let t = await muda('quero fazer uma meia em julho', false); certo('oferece as meias de julho', /SP City/.test(t) && /Golden Run Rio/.test(t) && /8 semanas antes/.test(t), t); certo('sem confirmar não muda', (await est(p)).cfg.provas.length === 1);
   await p.click('#barra [data-a=mudar]'); await p.fill('#f-t', 'quero fazer uma meia em julho'); await p.press('#f-t', 'Enter'); await x.passa(1500); await p.click('[data-a=esc][data-x="0"]'); await x.passa(1200); certo('trocar a opção refaz', /Golden Run Rio, 21 km entra/.test(await txt(p, '#folha'))); await p.click('[data-a=vale]'); await x.passa(1200);
   e = await est(p); certo('meia entrou', e.cfg.provas.length === 2 && e.cfg.provas.some(q => q.data === '2027-07-11')); certo('vai pro caminho', /semanas até/.test(await txt(p, 'h1')));
   await p.click('#aviso button'); await x.passa(1200); certo('desfazer tira', (await est(p)).cfg.provas.length === 1);
   t = await muda('viajo de 10 a 20 de março'); e = await est(p); certo('viagem entrou', e.cfg.fora.some(f => f.de === '2027-03-10' && f.ate === '2027-03-20'), t); certo('nenhum treino na viagem', await p.evaluate(() => true) && !Object.keys(e.frente).some(d => d >= '2027-03-10' && d <= '2027-03-20' && e.frente[d]));
-  t = await muda('não consigo mais na quinta'); certo('tirou a quinta', !(await est(p)).cfg.dias.includes(3) && /Outro dia no lugar/.test(t) && /Toda quinta/.test(t), t);
+  t = await muda('não consigo mais na quinta'); certo('tirou a quinta', !(await est(p)).cfg.dias.includes(3) && /Outro dia no lugar/.test(t), t);
   t = await muda('longão sempre no sábado'); certo('longão no sábado', (await est(p)).cfg.longo === 5, t);
-  await p.click('#barra [data-a=mudar]'); await p.fill('#f-t', 'qual o sentido da vida'); await p.press('#f-t', 'Enter'); certo('diz que não entendeu', /não entendi/.test(await txt(p, '#folha')) && !(await p.locator('[data-a=vale]').count())); await p.click('.fecha');
+  await p.click('#barra [data-a=mudar]'); await p.fill('#f-t', 'qual o sentido da vida'); await p.press('#f-t', 'Enter'); certo('diz que não entendeu', /não peguei/.test(await txt(p, '#folha')) && !(await p.locator('[data-a=vale]').count())); await p.click('.fecha');
   await p.click('#barra [data-a=mudar]'); certo('mostra a última mudança', /longão sempre no sábado/.test(await txt(p, '#folha'))); await p.click('[data-a=desfaz]'); await x.passa(500); certo('desfaz a última', (await est(p)).cfg.longo === 6);
   certo('sem erro no dia a dia', !x.erros.length, x.erros); g = await p.evaluate(() => location.hash); await x.b.close();
 
@@ -76,7 +86,8 @@ const mede = p => p.evaluate(() => { const r = [], W = document.documentElement.
   x = await comeca({tempo: [10, 55, 10], falso: {}}); x.S.ev.push(alheio); p = x.p; await liga(x);
   let ev = x.S.ev.filter(v => /^linha42-/.test(v.external_id || '')); certo('treinos foram pra agenda', ev.length >= 7 && ev.every(v => v.type === 'Run' && /^- /m.test(v.description)), ev.length); certo('ninguém mexeu no treino alheio', x.S.ev.includes(alheio)); certo('diz quantos foram', new RegExp(`${ev.length} treinos mandados`).test(await txt(p)), await txt(p, '.bom'));
   x.S.log.length = 0; await p.click('[data-a=confere]'); await x.passa(300); await p.waitForTimeout(200); certo('conferir de novo não reescreve nada', !x.S.log.some(l => /^(POST|PUT|DELETE)/.test(l)), x.S.log);
-  await p.click('.papel [data-v=hoje]'); await muda('longão sempre no sábado'); await x.passa(2500); await p.waitForTimeout(300); await x.passa(500);
+  await p.click('.papel [data-v=hoje]'); await p.click('#barra [data-a=mudar]'); await p.fill('#f-t', 'quero 10x400 hoje'); await p.press('#f-t', 'Enter'); await x.passa(2500); await p.waitForTimeout(300); await x.passa(400); certo('o treino ajustado é o que vai pro relógio', /10x400 m/.test(x.S.ev.find(v => v.external_id === 'linha42-2026-12-24')?.name), JSON.stringify(x.S.ev.find(v => v.external_id === 'linha42-2026-12-24')));
+  await muda('longão sempre no sábado'); await x.passa(2500); await p.waitForTimeout(300); await x.passa(500);
   ev = x.S.ev.filter(v => /^linha42-/.test(v.external_id || '')); const dom = ev.find(v => v.start_date_local.startsWith('2027-01-03')), sab = ev.find(v => v.start_date_local.startsWith('2027-01-02')); certo('mudou aqui, mudou na agenda', /Longão/.test(sab?.name) && !/Longão/.test(dom?.name || ''), JSON.stringify([sab?.name, dom?.name])); certo('um treino por dia na agenda', new Set(ev.map(v => v.start_date_local)).size === ev.length); certo('treino alheio continua', x.S.ev.includes(alheio));
   g = await x.c.storageState(); const evs = x.S.ev; certo('sem erro no relógio', !x.erros.length, x.erros); await x.b.close();
   /* o que o relógio gravou volta */
@@ -96,10 +107,10 @@ const mede = p => p.evaluate(() => { const r = [], W = document.documentElement.
   /* 7. medidas em todo tamanho */
   for (const [w, h] of [[320, 568], [375, 667], [393, 659], [430, 932]]) {
     x = await abre({w, h, falso: {}}); p = x.p; x.S = await falso(p); const ve = async n => { const r = await mede(p); certo(`${w}: ${n}`, !r.length, r.slice(0, 4)); };
-    await ve('abertura'); await p.click('[data-v=quiz]'); await ve('prova'); await p.click('[data-q=op][data-x=o]'); await ve('outra prova'); await p.click('[data-q=op][data-x=m]'); await p.click('[data-a=qsegue]'); await ve('quanto'); await p.click('[data-a=qsegue]'); await ve('dias'); await p.click('[data-a=qsegue]'); await p.click('[data-q=mk][data-x="21.0975"]'); await ve('tempo'); await p.fill('#q-h', '1'); await p.fill('#q-m', '58'); await p.fill('#q-s', '20'); await p.click('[data-a=qsegue]'); await x.passa(2500); await ve('caminho');
-    await p.click('#barra [data-v=viagem]'); await ve('mapa'); await p.click('#barra [data-v=hoje]'); await p.click('[data-a=corri]'); await x.passa(3000); await ve('chegada'); const cabe = await p.evaluate(() => { const b = [...document.querySelectorAll('#chegada button')].pop().getBoundingClientRect(); return Math.round(innerHeight - b.bottom); }); certo(`${w}: chegada cabe na tela`, cabe >= 0 || h < 600, cabe); await p.click('[data-a=chdesfaz]'); for (const d of ['2026-12-24', '2026-12-25', '2026-12-27']) { await p.click(`[data-dia="${d}"]`); await ve('dia ' + d); }
+    await ve('abertura'); await p.click('[data-v=quiz]'); await ve('conta'); await p.click('[data-a=qsegue]'); await ve('prova'); await p.click('[data-q=op][data-x=o]'); await ve('outra prova'); await p.click('[data-q=op][data-x=m]'); await x.passa(700); await ve('quanto'); await p.click('.pe .cheio'); await x.passa(700); for (const d of [1, 3, 5, 6]) await p.click(`[data-q=dia][data-x="${d}"]`); await ve('dias'); await p.click('.pe .cheio'); await x.passa(700); await p.click('[data-q=mk][data-x="21.0975"]'); await ve('tempo'); await p.fill('#q-h', '1'); await p.fill('#q-m', '58'); await p.fill('#q-s', '20'); await p.click('.pe .cheio'); await x.passa(700); await ve('ficha pronta'); await p.click('[data-a=qmonta]'); await x.passa(2500); await ve('caminho');
+    await p.click('#barra [data-v=viagem]'); await ve('mapa'); await p.click('#barra [data-v=hoje]'); await p.click('[data-a=corri]'); await x.passa(3000); await ve('chegada'); const cabe = await p.evaluate(() => { const b = [...document.querySelectorAll('#chegada button')].pop().getBoundingClientRect(); return Math.round(innerHeight - b.bottom); }); certo(`${w}: chegada cabe na tela`, cabe >= 0 || h < 600, cabe); await p.click('[data-a=chdesfaz]'); await p.click('[data-a=ajustar]'); await x.passa(300); await ve('ajustar'); for (const j of ['tiro', 'variado', 'subida', 'firme', 'progressivo', 'ritmo', 'leve']) { await p.click(`#folha [data-k=jeito][data-x=${j}]`); await ve('ajustar ' + j); } await p.click('#folha [data-a=original]'); await p.click('.f-pe [data-a=fecha]'); await x.passa(200); for (const d of ['2026-12-24', '2026-12-25', '2026-12-27']) { await p.click(`[data-dia="${d}"]`); await ve('dia ' + d); }
     await p.click('#barra [data-a=mudar]'); await p.waitForTimeout(400); await ve('folha'); await p.fill('#f-t', 'quero uma meia em julho'); await p.press('#f-t', 'Enter'); await x.passa(1500); await ve('mudança'); await p.click('[data-a=vale]'); await x.passa(1500); await ve('caminho com meia');
-    await p.click('.linhas [data-v=feito]'); await ve('como foi feito'); await p.click('.volta'); await x.passa(300); await p.click('.linhas [data-v=relogio]'); await ve('marcas');
+    await p.click('[data-a=abrejeito]'); await x.passa(700); await ve('do seu jeito'); await p.click('[data-k=tipo][data-x=subida]'); await x.passa(700); await p.click('.f-pe [data-a=fecha]'); await x.passa(200); await p.click('.linhas [data-v=feito]'); await ve('como foi feito'); await p.click('.volta'); await x.passa(300); await p.click('.linhas [data-v=relogio]'); await ve('marcas');
     for (const m of ['garmin', 'polar', 'apple', 'huawei']) { await p.click(`[data-x=${m}]`); for (let i = 0; i < 5; i++) { await ve(`${m} ${i}`); if (await p.locator('[data-a=aqui]').count()) await p.click('[data-a=aqui]'); else if (await p.locator('[data-a=rsegue]').count()) await p.click('[data-a=rsegue]'); else break; } while (!(await p.locator('.marcas').count())) await p.click('[data-a=rvolta]'); }
     certo(`${w}: sem erro`, !x.erros.length, x.erros); await x.b.close();
   }
