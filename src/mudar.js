@@ -52,10 +52,11 @@ function aplica(ordens, cx, esc = {}) {
       if (p.km > 30 && alvo.km > 30 && !o.troca && entre(p.data, alvo.data) > 0 && entre(p.data, alvo.data) < 84) r.falas.push('Duas maratonas com menos de 12 semanas entre elas é muito. Eu escolheria uma.');
       mexe();
     } else if (o.t === 'aj') {
-      const x = pl.dias[o.d], a = o.a;
+      /* o treino deste dia acabou de ir pra outro: aqui o dia está livre */
+      const saiu = ordens.some(q => q.t === 'move' && q.de === o.d && !pl.dias[q.para]), x = saiu ? null : pl.dias[o.d], a = o.a;
       if (x?.tipo === 'prova') { r.falas.push('Na prova eu não mexo.'); continue; }
       if (f[o.d]) { r.falas.push(f[o.d].nao ? 'Esse treino já saiu da semana.' : 'Esse treino você já fez.'); continue; }
-      if (!x || x.foi || x.perdeu) { if (o.cansado || a.forca < 0 || !(a.jeito || a.km || a.min)) { r.falas.push(`${o.d === hoje ? 'Hoje' : porExtenso(o.d)} já é folga. Descansa.`); continue; } c.extra[o.d] = Math.min(a.km || 5, 12); }
+      if (!x || x.foi || x.perdeu) { if (o.cansado || a.forca < 0 && !a.livro && !a.jeito || !(a.jeito || a.km || a.min || a.livro || a.livre)) { r.falas.push(`${o.d === hoje ? 'Hoje' : porExtenso(o.d)} já é folga. Descansa.`); continue; } c.extra[o.d] = Math.min(a.km || 5, 12); }
       c.ajustes[o.d] = somaAjuste(c.ajustes[o.d], a); r.dia = o.d; if (o.cansado) r.cansado = true; mexe(true);
     } else if (o.t === 'quanto') {
       r.perguntas.push({campo: 'min', txt: 'Quanto tempo dá?', ops: [[20, '20 min'], [30, '30 min'], [40, '40 min'], [0, 'Nada hoje']], val: esc.min ?? null});

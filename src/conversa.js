@@ -122,6 +122,22 @@ function dizAjuste(a, b) {
   if (mb < ma) return `De uns ${comHora(ma)} pra ${comHora(mb)}. Continua valendo.`; if (mb > ma) return `De uns ${comHora(ma)} pra ${comHora(mb)}.`;
   return 'Pronto.';
 }
+/* a trava do descanso. se a mudança encostou dois treinos que pesam, ou pôs três fortes na semana, o app diz e oferece a saída */
+function trava(novo, dias, r) {
+  const pesa = (d, P = novo) => { const x = P.dias[d]; return x && !x.foi && !x.perdeu && !r.feitos[d]?.nao && ehForte(x) ? x : null; };
+  /* perto, o dia da semana basta. longe, só a data não confunde */
+  const perto = d => d >= hoje && entre(hoje, d) < 7, dm = d => `${dt(d).getDate()}/${dt(d).getMonth() + 1}`;
+  for (const d of dias) {
+    const x = pesa(d), antes = pesa(d, pl); if (!x || x.tipo === 'prova' || antes && antes.tipo === x.tipo) continue;
+    const v = [mais(d, 1), mais(d, -1)].find(q => pesa(q)); if (v) {
+      const y = pesa(v), w = segunda(d), alt = [0, 1, 2, 3, 4, 5, 6].map(i => mais(w, i)).find(q => q >= hoje && q !== d && q <= pl.alvo.data && !pesa(q) && !novo.provas.some(p => entre(q, p.data) >= 0 && entre(q, p.data) < 3) && ![mais(q, 1), mais(q, -1)].some(z => z !== d && pesa(z))), nome = y.tipo === 'longo' ? 'no longão' : y.tipo === 'prova' ? 'na prova' : 'no treino forte';
+      return {txt: `Fica colado ${nome} de ${quando(v)}.${alt ? ` ${maiuscula(quando(alt))} seria melhor.` : y.tipo === 'longo' ? ' Faz com sobra.' : ' Se a perna pesar, um dos dois vira leve.'}`, frase: alt ? perto(d) && perto(alt) ? `Passa ${quando(d)} pra ${quando(alt)}` : `Passa o treino do dia ${dm(d)} pro dia ${dm(alt)}` : FORTES.includes(y.tipo) && v > hoje && perto(v) ? `Deixa ${quando(v)} leve` : ''};
+    }
+    const w = novo.semanas.find(w => d >= w.seg && d <= w.dom), f = w ? w.ses.filter(q => FORTES.includes(q.tipo) && pesa(q.data)) : [], o = f.filter(q => q.data !== d && q.data >= hoje && !r.feitos[q.data]).pop();
+    if (f.length > 2 && o) return {txt: 'Com esse, são três treinos fortes na semana. Eu deixaria um leve.', frase: perto(o.data) ? `Deixa ${quando(o.data)} leve` : ''};
+  }
+  return null;
+}
 /* as ordens viram plano. decide se já vale ou se mostra antes */
 function resolve() {
   const r = M.r = aplica(copia(M.ordens), {hoje, cfg: E.cfg, feitos: E.feitos, pl}, M.esc), {m} = M;
@@ -129,7 +145,8 @@ function resolve() {
   M.passado = passadoDe(r); M.novo = r.mexeu ? agora(r.cfg, r.feitos, hoje, M.passado) : null;
   const falas = [...r.falas, ...r.pergs.map(p => responde(p, r))].filter(Boolean);
   if (M.regra) m.t = falas.join('\n'); else if (falas.length && !m.nota) m.nota = falas.slice(0, 2).join(' ');
-  const dias = M.novo ? diasQueMudam(pl, M.novo) : [];
+  const dias = M.novo ? diasQueMudam(pl, M.novo) : [], tr = M.novo && dias.length < 5 ? dias.map(d => avisoDoAjuste(M.novo.dias[d], M.novo)).filter(Boolean).map(txt => ({txt}))[0] || trava(M.novo, dias, r) : null;
+  if (tr) { m.nota = [m.nota, tr.txt].filter(Boolean).join(' '); if (tr.frase) m.sugere = [tr.frase, ...(m.sugere || [])].slice(0, 3); }
   if (r.mexeu && r.ja && M.pediu !== false && dias.length < 4) jaVale(dias);
   /* pediu pra IA e não sobrou nada em aberto: muda, mostra o antes e o depois, e a volta fica no cartão */
   else if (r.mexeu && !M.regra && M.pediu !== false && !r.perguntas.length && !(r.opcoes?.length > 1)) jaValeTudo(dias);

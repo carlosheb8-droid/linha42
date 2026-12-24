@@ -38,8 +38,8 @@ function limpaCfg(c) {
 }
 function limpaAjuste(a) {
   const o = {}; if (!a || typeof a !== 'object') return o;
-  for (const [k, x, y] of [['min', 5, 400], ['km', .5, 60], ['soma', -30, 30], ['n', 1, 60], ['dist', .1, 6], ['cada', .25, 60], ['seg', 5, 300], ['desc', .25, 15], ['aq', .5, 5], ['corrido', 1, 40], ['maisDesc', -10, 10]]) if (Number.isFinite(a[k])) o[k] = lim(a[k], x, y);
-  if (a.forca === 1 || a.forca === -1) o.forca = a.forca; if (/^(esteira|pista|trilha)$/.test(a.onde || '')) o.onde = a.onde; if (/^(leve|longo|firme|tiro|subida|variado|progressivo|ritmo)$/.test(a.jeito || '')) o.jeito = a.jeito;
+  for (const [k, x, y] of [['min', 5, 400], ['km', .5, 60], ['soma', -30, 30], ['n', 1, 60], ['dist', .1, 6], ['cada', .25, 60], ['seg', 5, 300], ['desc', .25, 15], ['aq', .5, 5], ['corrido', 1, 40], ['dura', 5, 90], ['voltas', 1, 3], ['maisDesc', -10, 10]]) if (Number.isFinite(a[k])) o[k] = lim(a[k], x, y);
+  if (a.forca === 1 || a.forca === -1) o.forca = a.forca; if (/^(esteira|pista|trilha)$/.test(a.onde || '')) o.onde = a.onde; if (/^(leve|longo|firme|tiro|subida|variado|progressivo|ritmo)$/.test(a.jeito || '')) o.jeito = a.jeito; if (typeof a.livro === 'string' && Object.hasOwn(LIVRO, a.livro)) o.livro = a.livro;
   const z = q => /^(leve|solto|limiar|tiro|p5|p10|p21|p42|livre)$/.test(q) ? q : 'leve', med = q => +q?.km ? {km: nr(q.km, .05, 60, 1)} : +q?.min ? {min: nr(q.min, .1, 400, 1)} : {seg: nr(q?.seg, 5, 3600, 30)}, L = a.livre;
   if (L && Array.isArray(L.partes) && L.partes.length) o.livre = {nome: String(L.nome || 'Treino montado').slice(0, 40), porque: String(L.porque || '').slice(0, 200), partes: L.partes.slice(0, 18).map(p => ({nome: String(p?.nome || 'Corre').slice(0, 24), q: med(p?.q), z: z(p?.z), ...(+p?.x > 1 && {x: Math.round(nr(p.x, 2, 60, 2)), d: {nome: String(p.d?.nome || 'Trote').slice(0, 24), q: med(p.d?.q)}})}))};
   return o;
@@ -61,23 +61,32 @@ function duracao(x) {
   const r = pl?.r, s = p => p.x ? p.x * p.de.reduce((a, q) => a + s(q), 0) : p.min ? p.min * 60 : p.seg ? p.seg : p.km * (r ? p.z === 'leve' ? (r.leve[0] + r.leve[1]) / 2 : p.z === 'solto' ? r.leve[1] : r[p.z] || r.limiar : NaN);
   return x.passos.reduce((a, p) => a + s(p), 0);
 }
+/* o formato do treino, sem precisar desmontar: serve só pra escolher as palavras */
+const jeitoDe = x => x.livre || !x.passos ? '' : pecas(x).jeito;
 function resumo(x) { ondeX = x.onde || ''; const o = resumoT(x); ondeX = ''; if (x.onde) o.t = [o.t, LUGAR_T[x.onde]].filter(Boolean).join(', '); return o; }
 function resumoT(x) {
   const m = duracao(x), a = Math.round(m / 300) * 5, t = !Number.isFinite(m) ? '' : a < 60 ? `uns ${a || Math.round(m / 60)} min` : `perto de ${Math.floor(a / 60)}h${a % 60 ? p2(a % 60) : ''}`;
   if (x.tempo) return {sub: mira('leve'), t: [x.tipo === 'leve' && x.sub, `uns ${num(x.km)} km`].filter(Boolean).join(', ')};
   if (x.tipo === 'leve') return {sub: mira('leve'), t: [x.sub, t].filter(Boolean).join(', ')};
-  if (x.tipo === 'longo') return {sub: x.sub ? x.sub.replace(/ no ritmo$/, `${pl.r ? ' a ' : ', '}${mira(x.passos[1].z)}`) : mira('leve'), t};
+  if (x.tipo === 'longo') { const q = x.passos[1]; return {sub: x.sub ? x.sub.replace(/ no ritmo$/, `${pl.r ? ' a ' : ', '}${mira(q.x ? q.de[0].z : q.z)}`) : mira('leve'), t}; }
   if (x.tipo === 'anda') return {sub: x.sub, t: `${num(x.min)} min ao todo`};
   if (x.tipo === 'prova') { const z = x.passos[0].z, r = pl?.r, s = r && r[z] * x.km; return {sub: r && z !== 'leve' ? `${num(x.km)} km a ${pace(r[z])} por km` : `${num(x.km)} km`, t: r && z !== 'leve' ? `Dá perto de ${relogioDe(Math.round(s / 60) * 60)}` : z === 'leve' ? 'leve, como treino' : ''}; }
   if (x.livre) return {sub: 'montado pelo treinador', t: [`${num(x.km)} km ao todo`, t].filter(Boolean).join(', ')};
   if (x.tipo === 'teste') return {sub: 'no melhor que der', t: `${num(x.km)} km ao todo, com aquecimento`};
+  const j = jeitoDe(x), tudo = [`${num(x.km)} km ao todo`, t].filter(Boolean).join(', '), a1 = z => (pl.r && ondeX !== 'trilha' ? 'a ' : '') + mira(z);
+  const temR = pl.r && ondeX !== 'trilha', seco = z => a1(z).replace(/ (?:por km|km\/h)$/, '');
+  if (j === 'mistura') return {sub: temR ? `o firme ${seco('limiar')}, os tiros ${a1(x.passos.find(p => p.x).de[0].z)}` : 'primeiro firme, depois rápido', t: tudo};
+  if (j === 'escada') return {sub: temR ? `os curtos ${seco('tiro')}, o de 3 min ${a1('limiar')}` : 'os curtos fortes, o de 3 min firme', t: tudo};
+  if (j === 'alternado') return {sub: `sem parar, o firme ${a1('p21')}`, t: tudo};
   const f = x.passos.find(p => p.x)?.de[0] || x.passos.find(p => p.fase === 'forte'), z = f && f.z !== 'livre' ? mira(f.z) : '';
-  return {sub: !pl.r && z.startsWith(x.sub) ? z : [x.sub, z && (pl.r ? 'a ' : '') + z].filter(Boolean).join(', '), t: [`${num(x.km)} km ao todo`, t].filter(Boolean).join(', ')};
+  return {sub: !pl.r && z.startsWith(x.sub) ? z : [x.sub, z && (pl.r ? 'a ' : '') + z].filter(Boolean).join(', '), t: tudo};
 }
 /* os passos do treino, um por linha: [o que fazer, como, é a parte forte?] */
 const voltas = km => { const v = km / .4, i = Math.floor(v), m = v - i; return Math.abs(m) > .01 && Math.abs(m - .5) > .01 ? '' : v === .5 ? 'meia volta' : `${i} ${i > 1 ? 'voltas' : 'volta'}${m ? ' e meia' : ''}`; };
 function passosDe(x) { ondeX = x.onde || ''; const l = passosT(x); ondeX = ''; return l; }
 function passosT(x) {
+  /* a escada tem muita parte: numa linha só ela se entende melhor */
+  if (jeitoDe(x) === 'escada') { const f = x.passos.filter(p => p.fase === 'forte'), n = Math.round(f.length / 5), a = z => (pl.r && ondeX !== 'trilha' ? 'a ' : '') + mira(z), p0 = x.passos[0], pf = x.passos[x.passos.length - 1]; return [[`${p0.nome} ${quanto(p0)}`, mira(p0.z), false], [`${n > 1 ? `${n} × ` : ''}1, 2, 3, 2 e 1 min forte`, `os de 1 e 2 min ${a('tiro')}, o de 3 ${a('limiar')}. Trote de 1 min a 1 min e meio entre eles`, 1], ...(pf.fase === 'solta' ? [[`${pf.nome} ${quanto(pf)}`, mira(pf.z), false]] : [])]; }
   return x.passos.map(p => {
     if (!p.x) return p.nome === 'Leve' ? [`${quanto(p)} leve`, mira('leve')] : p.nome === 'Ritmo' ? [`${quanto(p)} no ritmo`, mira(p.z), 1] : p.nome === 'Valendo' ? [`${quanto(p)} valendo`, 'forte do começo ao fim, sem disparar no primeiro km', 1] : [`${p.nome} ${quanto(p)}`, p.nome === 'Caminha' ? '' : mira(p.z), p.fase === 'forte'];
     const [f, d] = p.de, n = `${p.x} × ${quanto(f)}`;
@@ -85,6 +94,7 @@ function passosT(x) {
     if (f.nome === 'Reta') return [`${n} acelerando`, `com ${quanto(d)} leve no meio`, 1];
     if (f.nome === 'Rápido') return [`${n} rápido`, `com ${quanto(d)} de trote no meio`, 1];
     if (f.nome === 'Corre leve') return [`${n} correndo leve`, `com ${quanto(d)} andando no meio`, 1];
+    if (d.nome === 'Leve') return [n, `${pl.r && ondeX !== 'trilha' ? 'a ' : ''}${mira(f.z)}, com ${quanto(d)} leve no meio, sem parar`, 1];
     const vt = x.onde === 'pista' && f.km ? voltas(f.km) : ''; if (x.livre && f.z === 'livre') return [`${n} ${f.nome.toLowerCase()}`, `com ${quanto(d)} ${/^(?:and|camin|par|desc)/i.test(d.nome) ? 'andando' : 'de trote'} no meio`, 1];
     return [n, `${vt ? vt + ', ' : ''}${pl.r && ondeX !== 'trilha' ? 'a ' : ''}${mira(f.z)}, com ${quanto(d)} ${/^(?:and|camin|par|desc)/i.test(d.nome) ? 'andando' : 'de trote'} no meio`, 1];
   });

@@ -157,3 +157,12 @@
 .vazio-d{margin-bottom:-6px}
 @media(max-width:370px){.alvo .feito{flex-wrap:wrap;gap:4px 8px}.alvo .feito strong{flex:1 0 100%}.alvo output,.alvo .lg{flex:1;font-size:30px}}
 @media(max-width:340px){.passagem th,.passagem td{padding-left:6px}.passagem thead th{padding-left:10px;font-size:14px}.passagem tbody th,.passagem .gel td:first-child,.passagem .nt td{padding-left:35px}.passagem tbody th,.passagem tbody td{font-size:17px}.passagem .gel td,.passagem .gel td:first-child,.passagem .nt td{font-size:15.5px}.exerc li{grid-template-columns:104px 1fr;gap:12px}.manha li{padding-left:80px}.manha li::before{left:61px}.manha li::after,.manha li.f::after{left:58px}.manha i{width:50px;font-size:17px}}
+/* a biblioteca dentro do Ajustar, e as fontes de cada regra */
+.gr .linhas b{font-weight:640}
+.gr .troca{border-top:0}
+.gr .troca button{min-height:62px}
+.gr .troca [aria-checked=true] .fim{color:#000;font-weight:640}
+.gr .troca span:first-child{min-width:0}
+.fontes{list-style:none;padding:0;margin:0}
+.fontes li+li{margin-top:2px}
+.fontes a{display:inline-block;padding:7px 0;font-size:16px;line-height:1.3;text-decoration:underline;text-decoration-thickness:1px;text-underline-offset:3px}

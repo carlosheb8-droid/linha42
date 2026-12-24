@@ -1,4 +1,4 @@
-const M=require('../src/motor.js');
+const M=require((process.env.SRC||'../src')+'/motor.js');
 const BA={id:'ba',nome:'Maratona de Buenos Aires',data:'2027-09-19',km:42.195,alvo:true};
 const SP={id:'sp',nome:'SP City 21K',data:'2027-07-25',km:21.0975},BA21={id:'b21',nome:'21K de Buenos Aires',data:'2027-08-22',km:21.0975};
 const perfis={

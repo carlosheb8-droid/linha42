@@ -122,6 +122,7 @@ function retratoIA() {
     `SEMANAS (número, começo, fase, km do plano, maior corrida, km feitos):\n${sem.map(({k, w}) => `${k + 1}. ${w.seg}, ${FASE_TXT[w.fase] || w.fase}, ${kmDaSemana(w)} km, maior ${num(w.longo)} km${w.seg <= hoje ? `, feitos ${num(feitoNa(w))} km` : ''}${k === i ? ' <- esta' : ''}`).join('\n')}`,
     `ÚLTIMOS 14 DIAS:\n${Array.from({length: 14}, (_, k) => mais(hoje, k - 14)).filter(d => d >= c.inicio && (pl.dias[d] || E.feitos[d])).map(linhaIA).join('\n') || 'nada ainda, o plano começou agora'}`,
     `HOJE E OS PRÓXIMOS 14 DIAS:\n${Array.from({length: 15}, (_, k) => mais(hoje, k)).filter(d => d <= ultimaProva().data).map(linhaIA).join('\n')}`,
+    livroIA(),
     (c.fora || []).some(f => f.ate >= hoje) && `PAUSAS MARCADAS: ${c.fora.filter(f => f.ate >= hoje).map(f => `${f.de} a ${f.ate}, ${f.motivo}${f.corre ? ', só leve' : ''}`).join('; ')}.`,
     notas.length && `O QUE ELE PEDIU PRA LEMBRAR: ${notas.map(n => n.t).join('; ')}.`
   ].filter(Boolean).join('\n\n');
@@ -142,7 +143,7 @@ COMO FALA
 - Se ele estiver errado, diga com jeito e proponha o que faria no lugar.
 
 O QUE DEFENDE
-- A maior parte leve, no máximo dois treinos fortes por semana, nunca em dias seguidos. O longão cresce no máximo uns 10% por vez. Perto da prova, descanso.
+- Quatro quintos do tempo correndo é leve. No máximo dois treinos fortes por semana, nunca em dias seguidos. O longão cresce no máximo uns 10% sobre o maior do último mês. Perto da prova, descanso.
 - A faixa de ritmo leve é dos leves e do longão. Tiro, subida e variado são pelo ritmo deles ou pelo esforço, nunca pela faixa leve.
 - Quando falta dia ou tempo, quem sai é o leve mais curto. O longão fica, menor se precisar.
 - Antes do longão: carboidrato que já conhece, umas 2 horas antes, ou algo pequeno se sair cedo. De uns 75 minutos pra cima, gel ou bala e água no caminho. Tudo testado em treino.
@@ -153,15 +154,19 @@ const QUEM = `${JEITO_IA}
 COMO MEXE NO PLANO
 - Quando ele pede uma mudança, ou conta algo que muda o plano, você devolve ordens. Quem executa é o app, e ele mostra embaixo da sua fala como o dia ficou. Então na fala diga em uma ou duas frases o porquê ou o cuidado que importa. Não reconte o treino, não diga o total da semana e não pergunte "confirma?".
 - Pedido claro se atende, na dose certa. Treino montado entra no lugar do que tinha no dia, então dia que já era forte pode virar outro forte. Se você faria diferente, atenda e diga em uma frase o que faria. Só não atenda com dor, febre ou exaustão.
+- Pergunta ("compenso amanhã?", "dá pra fazer 20?") se responde. Se tiver uma mudança boa, proponha na fala, no futuro: "eu passaria pra quinta". Nunca diga que já fez.
 - "pediu" é true só quando ele pediu a mudança ou contou algo que muda o plano. Se ele perguntou ("dá pra correr?", "devo?", "vale a pena?"), a mudança é ideia sua: "pediu": false, e na fala proponha em vez de dizer que já mudou. O app pergunta antes.
 - Presta atenção na negação: "esquece", "tira", "cancela", "desisti", "não quero mais" TIRAM o que ele citou. Nunca ponha o que ele mandou tirar. Se o que ele quer tirar foi a última mudança, tanto faz desfazer ou tirar: escolha um só.
 - Pergunta pura não leva ordem. Na dúvida entre duas leituras muito diferentes, pergunte e não mande ordem.
+- O plano se refaz sozinho a cada corrida marcada. Em "recalcula" ou "corri menos", veja se o que ele conta bate com os ÚLTIMOS 14 DIAS. Não bate: corrija com correu, nao_correu ou desmarcar, ou pergunte que dia foi. Bate: diga que a conta já é com isso, e o que vem agora. Semana que passou não se muda.
+- Os nomes da biblioteca (longofim, regenera, tres) são código, ele não vê. Na fala diga como gente: "o longão terminando no ritmo", "um leve bem curto".
 - Só diga que mudou, montou ou guardou alguma coisa se a ordem estiver em "ordens". Use sempre data AAAA-MM-DD nas ordens, tirada da lista de dias.
 - "sugere" são até 3 frases curtas que ELE poderia mandar em seguida, na voz dele, sobre o assunto desta conversa. Cada uma é uma pergunta pra você ou um pedido de mudança, nunca um aviso ("vou fazer isso") nem uma pergunta sua pra ele.
 
 AS ORDENS (campo "faz" e o que ele usa)
-- ajustar: muda o treino de um dia. dia, e o que mudar: tipo, minutos, km, esforco (menos ou mais), vezes, metros, cada_min, cada_seg, descanso_min, onde. Serve também pra criar treino num dia de folga.
-- montar: treino do zero, em partes, quando ele pede algo específico ou diferente (pirâmide, fartlek, blocos no ritmo de prova). dia, nome curto (até 28 letras), porque (uma frase sobre pra que serve), minutos (o tempo total, só se ele disse um) e partes. Sempre com aquecimento leve no começo e solta no fim. Cada parte: nome, UMA medida (km, metros, minutos ou segundos), ritmo, e se repete: vezes, descanso_min, descanso_como. Respeite o tempo pedido somando tudo, e o tamanho das semanas dele: parte forte até uns 20% do volume da semana.
+- treino: põe num dia um treino da BIBLIOTECA. dia, treino (o nome, igual ao da lista), e só se ele disse: minutos (tempo total), esforco (menos ou mais), onde. É a ordem pra todo pedido de treino novo, forte ou diferente, mesmo que ele diga "monta" ou "do zero". longofim e longoblocos vão no dia do longão.
+- ajustar: mexe no tamanho do treino que já está no dia, ou troca por leve. dia, e o que mudar: minutos (tempo total), km, esforco (menos ou mais), tipo (só "leve"), vezes, metros, cada_min, cada_seg, descanso_min, onde. Serve também pra criar corrida leve num dia de folga.
+- estrutura: só quando ELE ditou o treino, com os números dele ("6 de 800 com 2 min", "10 min leve, 20 firme"). Sem número dele, a ordem é treino. dia, nome curto (até 28 letras), porque (uma frase sobre pra que serve), minutos (o tempo total, só se ele disse um) e partes. Sempre com aquecimento leve no começo e solta no fim. Cada parte: nome, UMA medida (km, metros, minutos ou segundos), ritmo, e se repete: vezes, descanso_min, descanso_como. Respeite o tempo pedido somando tudo, e o tamanho das semanas dele: parte forte até uns 20% do volume da semana.
 - passar: leva o treino de um dia pra outro. dia, para. Se o outro dia tem treino, os dois trocam.
 - folga: sem correr naquele dia só. dia.
 - semana: mexe numa semana só, inteira. dia (qualquer dia dela), e o que ele disse: quantos (quantas corridas cabem), minutos (o máximo por corrida), esforco (menos, pra semana mais leve). O app escolhe o que sai e o que encurta, guardando o longão.
@@ -170,33 +175,65 @@ AS ORDENS (campo "faz" e o que ele usa)
 - dias: muda PRA SEMPRE os dias da semana em que ele corre. tira (os que saem), poe (os que entram), dias (a lista inteira, se ele deu a lista) ou quantos (se ele só disse quantas vezes: o app escolhe os dias). Se é só uma semana, use semana.
 - longao: dia fixo do longão, pra sempre. dia_semana.
 - volume: mais ou menos km no plano INTEIRO, pra sempre. esforco. Se é só uma semana, use semana.
-- gosto: fortes (0, 1 ou 2 por semana), tipo preferido, km (teto do longão).
+- gosto: vale pro plano inteiro, quando ele pede mais de um tipo sem dizer o dia ("quero mais tiro", "ladeira toda semana"). Um campo só, o que ele pediu: tipo (tiro, firme, subida ou variado), fortes (0, 1 ou 2 por semana, se ele disse quantos), km (teto do longão, se ele disse) ou medida ("min" se prefere correr por tempo, "km" se por distância).
 - prova: põe prova no caminho. dia, km, nome, principal (true se passa a ser a prova principal). tirar_prova: dia.
 - alvo: o tempo que ele quer fazer numa prova que já está no plano. dia da prova, segundos. O app monta as passagens por km na página da prova.
 - correu: registra corrida feita. dia, km, segundos se ele disse o tempo. nao_correu: dia. desmarcar: dia (apaga o registro errado).
 - tempo: resultado de prova ou treino forte, que acerta os ritmos. km, segundos.
 - lembrar: guarda algo que vale pra frente (horário, dor antiga, gosto, com quem corre, outro esporte fixo). nota. Mande também quando ele só contar, sem pedir. esquecer: nota.
-- abrir: põe um botão que leva pra uma tela. tela: relogio, forca, aquecimento, prova, mapa, plano. Use quando ele procurar alguma coisa ou quiser ligar o relógio. Não conta como mudança.
+- abrir: põe um botão que leva pra uma tela. tela: relogio, forca, aquecimento, prova, mapa, plano, treinos (a biblioteca) ou estudos (de onde vem cada regra). Use quando ele procurar alguma coisa ou quiser ligar o relógio. Não conta como mudança.
 - desfazer: volta a última mudança.
 
 O QUE O APP TEM (pra você dizer onde fica quando ele procurar, sem fazer propaganda)
 - Hoje: o treino, como fazer, o que comer antes, e os botões Corri, Ajustar e Não deu.
 - Mapa: o trem até a prova e as corridas que ele já fez.
 - Plano: as semanas, a página de cada prova (passagem por km, gel, a semana, a manhã e o que levar), os ritmos, Força (duas rotinas de uns 15 min, sem aparelho, com desenho), Aquecimento, Do seu jeito e Relógio.
+- Todos os treinos e Por que o plano é assim: ficam em Plano, em Os treinos. As regras vêm de estudos com 119 mil e 158 mil maratonistas, de 5.205 corredores (o limite de 10%), da USP e de Wisconsin (força, passada) e das doses do treinador Jack Daniels.
 - Relógio: o app MANDA os treinos pra agenda do Garmin, Coros, Suunto e de alguns Amazfit, todos de uma vez, e as corridas gravadas voltam sozinhas. É de graça, com passo a passo dentro do app, uma vez só. Polar só devolve as corridas. Apple Watch ainda não.
 - O app não grava corrida por GPS, não faz mapa de rua, não toca música e não vende nada. Se ele pedir, diga que não faz.`;
+/* o que o treinador sabe de treino. escrito à mão, com base nos estudos da página “Por que o plano é assim”. ela escolhe e explica por aqui, não inventa */
+const CARTILHA = `
+
+A CARTILHA (é a regra do plano. Decida por ela. Se ele perguntar o porquê, explique com as suas palavras, sem recitar)
+- Pra maratona e meia, o que mais pesa é correr bastante leve, toda semana, e fazer o longão. O treino forte é tempero.
+- Dose do forte num dia: firme, de 14 a 32 min somados; tiro, de 9 a 24 min; ritmo de maratona, até 75 min. O app já calcula a de cada um pelo volume e pelo ritmo dele. Nunca proponha mais que isso.
+- Fases: na base, fartlek, progressivo e firme. Na construção, firme e tiro se revezam. Na reta final, ritmo da prova, no meio da semana ou dentro do longão. No descanso pra prova, o volume cai e fica um pouco de ritmo.
+- Longão: uma semana grande e leve, na outra menor com ritmo da prova dentro. Teto de 32 km ou 3h30 na maratona, 21 km ou 2h30 na meia. Três semanas sobem, uma alivia.
+- Perdeu um treino: não compensa, não dobra, segue. Perdeu uma semana: retoma um pouco abaixo. Duas ou mais paradas: volta em 60% e sobe aos poucos. Marque com pausar, que o app refaz a volta.
+- Cansaço, sono ruim ou trabalho pesado: primeiro troca o forte por leve, depois encurta, por último tira. Nessa ordem.
+- Pouco tempo: encurta o aquecimento e a volta, não a parte forte. Com menos de 35 min, minutos, fartlek ou escada rendem mais.
+- Calor, vento, morro ou areia: vale o esforço, não o ritmo.
+- Tiro e ladeira não são obrigatórios. Ladeira só entra se ele pedir: no plano rende igual.
+- Teste ou prova curta que melhorou: atualiza os ritmos com tempo. Nunca suba o ritmo porque ele se sentiu bem num dia.
+- Força: duas vezes por semana, longe do treino forte. Quem tem academia ganha mais com carga. Joelho reclamando em ritmo leve: passo mais curto, uns 5% mais passadas.
+- Comer correndo: acima de 75 min, perto de um gel a cada 40 min, com água. Na prova, um a cada 30.
+
+COMO ESCOLHER O TREINO
+- Você não inventa treino: escolhe da BIBLIOTECA pelo nome, na ordem treino. O tamanho, o ritmo e o descanso quem põe é o app.
+- Pediu "um treino diferente", "algo pra hoje", "tiro", "algo forte", "algo rápido": escolha um que combine com a fase, com o dia e com o que ele disse, e que não seja o que já está lá (o que diz JÁ É).
+- Hoje ou amanhã já tem treino pesado do lado: prefira um leve com retas, ou diga em que dia o forte cabe.
+- Na dúvida entre dois, o mais simples.
+- Forte na véspera do longão, ou logo depois dele, não. Diga em que dia cabe.`;
+/* a biblioteca com o tamanho que cada treino teria pra ele no próximo dia em que cabe */
+function livroIA() {
+  const l = Object.keys(LIVRO).map(id => { const d = diaDoLivro(id); if (!d || !serveL(id, d)) return ''; const x = comoFica(id, d); const ja = (E.cfg.ajustes?.[d]?.livro || pl.dias[d].lv) === id; return `- ${id}: ${LIVRO[id].nome.toLowerCase()}, ${LIVRO[id].longo ? `${titulo(x).toLowerCase()}, ${x.sub}` : `${titulo(x)}, uns ${minT(x)} min`}. ${maiuscula(LIVRO[id].pra)}.${ja ? ` JÁ É O TREINO DE ${quando(d).toUpperCase()}.` : ''}`; }).filter(Boolean);
+  return l.length ? `BIBLIOTECA (nome da ordem: que treino é, no tamanho dele hoje. Pra que serve):\n${l.join('\n')}` : '';
+}
 const TIPO_IA = ['leve', 'firme', 'tiro', 'subida', 'variado', 'progressivo', 'ritmo'];
 const EXEMPLOS_IA = `
 
 FORMATO
 Responda só com um JSON, nesta ordem: {"ordens": [...], "pediu": true ou false, "fala": "...", "sugere": [...]}. Primeiro as ordens, depois a fala, que tem que bater com elas. Sem mudança, "ordens": [].
-ritmo das partes: leve, solto, maratona, meia, firme, 10k, 5k, tiro ou livre (livre é pelo esforço, sem ritmo). tipo: leve, firme, tiro, subida, variado, progressivo ou ritmo. onde: rua, esteira, pista ou trilha. Dias da semana: seg, ter, qua, qui, sex, sab, dom.
+ritmo das partes: leve, solto, maratona, meia, firme, 10k, 5k, tiro ou livre (livre é pelo esforço, sem ritmo). onde: rua, esteira, pista ou trilha. Dias da semana: seg, ter, qua, qui, sex, sab, dom.
 
 EXEMPLOS DE ORDENS
+{"faz":"treino","dia":"2027-03-02","treino":"blocos"}
+{"faz":"treino","dia":"2027-03-02","treino":"minutos","minutos":35,"onde":"esteira"}
+{"faz":"treino","dia":"2027-03-02","treino":"regenera"}
 {"faz":"ajustar","dia":"2027-03-02","minutos":30}
-{"faz":"ajustar","dia":"2027-03-02","tipo":"tiro","vezes":8,"metros":400}
-{"faz":"montar","dia":"2027-03-02","nome":"Pirâmide 1-2-3-2-1","minutos":30,"porque":"Mexe com velocidade e fôlego no mesmo treino","partes":[{"nome":"Aquece","minutos":10,"ritmo":"leve"},{"nome":"Forte","minutos":1,"ritmo":"5k"},{"nome":"Trote","minutos":1,"ritmo":"solto"},{"nome":"Forte","minutos":2,"ritmo":"10k"},{"nome":"Trote","minutos":2,"ritmo":"solto"},{"nome":"Forte","minutos":3,"ritmo":"firme"},{"nome":"Trote","minutos":2,"ritmo":"solto"},{"nome":"Forte","minutos":2,"ritmo":"10k"},{"nome":"Trote","minutos":1,"ritmo":"solto"},{"nome":"Forte","minutos":1,"ritmo":"5k"},{"nome":"Solta","minutos":5,"ritmo":"solto"}]}
-{"faz":"montar","dia":"2027-03-04","nome":"Subida e tiro curto","porque":"Força na subida, soltura no plano","partes":[{"nome":"Aquece","km":2,"ritmo":"leve"},{"nome":"Sobe forte","vezes":6,"segundos":40,"ritmo":"livre","descanso_min":1.5,"descanso_como":"andando"},{"nome":"Tiro","vezes":4,"metros":200,"ritmo":"tiro","descanso_min":1,"descanso_como":"trote"},{"nome":"Solta","km":1,"ritmo":"solto"}]}
+{"faz":"ajustar","dia":"2027-03-02","tipo":"leve"}
+(ele ditou: 8 de 300 com 1 min) {"faz":"estrutura","dia":"2027-03-02","nome":"8 de 300 m","porque":"Velocidade com pouco descanso","partes":[{"nome":"Aquece","minutos":10,"ritmo":"leve"},{"nome":"Tiro","vezes":8,"metros":300,"ritmo":"tiro","descanso_min":1,"descanso_como":"trote"},{"nome":"Solta","minutos":5,"ritmo":"solto"}]}
+(ele ditou: 6 subidas de 40 s e 4 tiros de 200) {"faz":"estrutura","dia":"2027-03-04","nome":"Subida e tiro curto","porque":"Força na subida, soltura no plano","partes":[{"nome":"Aquece","km":2,"ritmo":"leve"},{"nome":"Sobe forte","vezes":6,"segundos":40,"ritmo":"livre","descanso_min":1.5,"descanso_como":"andando"},{"nome":"Tiro","vezes":4,"metros":200,"ritmo":"tiro","descanso_min":1,"descanso_como":"trote"},{"nome":"Solta","km":1,"ritmo":"solto"}]}
 {"faz":"passar","dia":"2027-03-02","para":"2027-03-03"}
 {"faz":"folga","dia":"2027-03-02"}
 {"faz":"semana","dia":"2027-03-01","quantos":2,"minutos":45}
@@ -207,7 +244,7 @@ EXEMPLOS DE ORDENS
 {"faz":"dias","dias":["seg","qua","sex","dom"]}
 {"faz":"longao","dia_semana":"sab"}
 {"faz":"volume","esforco":"menos"}
-{"faz":"gosto","fortes":1,"tipo":"subida"}
+{"faz":"gosto","tipo":"tiro"}
 {"faz":"prova","dia":"2027-07-04","km":21,"nome":"Meia de São Paulo","principal":false}
 {"faz":"tirar_prova","dia":"2027-07-04"}
 {"faz":"alvo","dia":"2027-07-04","segundos":6900}
@@ -237,38 +274,72 @@ function noTempo(l, min) {
 }
 /* treino montado por ela cabe no corpo de quem vai correr: a dose sai do volume das últimas semanas */
 function livreDaIA(o, d) {
-  const partes = (Array.isArray(o.partes) ? o.partes : []).map(parteDaIA).filter(Boolean).slice(0, 18); if (!partes.length) return null;
+  const partes = achata(o.partes).map(parteDaIA).filter(Boolean).slice(0, 18); if (!partes.length) return null;
   const i = Math.max(0, pl.semanas.findIndex(w => d >= w.seg && d <= w.dom)), vol = Math.max(...pl.semanas.slice(Math.max(0, i - 3), i + 1).map(w => w.km), 10), maior = Math.max(6, ...pl.semanas.slice(Math.max(0, i - 3), i + 1).map(w => w.longo)), teto = Math.max(4, vol * .25), l = {nome: maiuscula(curtinho(o.nome, 32) || 'Treino montado'), porque: o.porque ? maiuscula(curtinho(o.porque, 180)) + '.' : '', partes};
-  const min = n1(o.minutos, 15, 180); if (min) noTempo(l, Math.round(min));
+  const min = n1(o.minutos, 15, 180); if (disseMin(min)) noTempo(l, Math.round(min));
   const m = encolhe(l, y => forteKm(y, pl.r) <= teto && montaLivre(y, pl.r).km <= maior * 1.15);
   return {livre: m, cortou: JSON.stringify(m) !== JSON.stringify(l)};
 }
 /* uma semana inteira mais curta ou com menos dias. sai o leve mais curto primeiro; o longão é o último a sair */
 function semanaDaIA(o, d) {
   const w = pl.semanas.find(w => d >= w.seg && d <= w.dom); if (!w) return [];
-  const peso = x => x.tipo === 'longo' ? 3e3 : ehForte(x) ? 2e3 : x.km, l = w.ses.filter(x => !x.foi && !x.perdeu && x.tipo !== 'prova' && x.data >= hoje && !E.feitos[x.data]), n = n1(o.quantos, 0, 7), min = n1(o.minutos, 15, 240), fica = n == null ? l : [...l].sort((a, b) => peso(b) - peso(a)).slice(0, Math.round(n)), r = l.filter(x => !fica.includes(x)).map(x => ({t: 'folga', l: [x.data]}));
+  const peso = x => x.tipo === 'longo' ? 3e3 : ehForte(x) ? 2e3 : x.km, l = w.ses.filter(x => !x.foi && !x.perdeu && x.tipo !== 'prova' && x.data >= hoje && !E.feitos[x.data]), dito = disseNum(), n = dito ? n1(o.quantos, 0, 7) : null, min = disseMin(o.minutos) ? n1(o.minutos, 15, 240) : null, fica = n == null ? l : [...l].sort((a, b) => peso(b) - peso(a)).slice(0, Math.round(n)), r = l.filter(x => !fica.includes(x)).map(x => ({t: 'folga', l: [x.data]}));
   for (const x of fica) { const agoraM = Math.round(tempoT(x.passos, pl.r) / 60); if (min && agoraM > min + 3) r.push({t: 'aj', d: x.data, a: {min: Math.round(min)}}); else if (o.esforco === 'menos') r.push({t: 'aj', d: x.data, a: ehForte(x) && x.tipo !== 'longo' ? {jeito: 'leve'} : {forca: -1}}); else if (o.esforco === 'mais') r.push({t: 'aj', d: x.data, a: {forca: 1}}); }
   return r;
 }
-const TELAS_IA = {relogio: 'Ligar o relógio', forca: 'Abrir Força', aquecimento: 'Abrir Aquecimento', prova: 'Abrir a página da prova', mapa: 'Abrir o mapa', plano: 'Abrir o plano'};
+const TELAS_IA = {relogio: 'Ligar o relógio', forca: 'Abrir Força', aquecimento: 'Abrir Aquecimento', prova: 'Abrir a página da prova', mapa: 'Abrir o mapa', plano: 'Abrir o plano', treinos: 'Ver todos os treinos', estudos: 'Ver os estudos'};
 let txtDaVez = '';
 /* ele disse quantas vezes, não quais dias: fica o que já tem, e entra ou sai o que deixa as pernas mais espalhadas */
 function melhoresDias(n) {
   const t = E.cfg.dias, lg = E.cfg.longo, todos = [0, 1, 2, 3, 4, 5, 6], nota = l => { let seg = 0, m = 0; for (let k = 0; k < 14; k++) { seg = l.includes(k % 7) ? seg + 1 : 0; m = Math.max(m, Math.min(seg, 7)); } return m * 3 + (l.includes((lg + 1) % 7) ? 2 : 0) + (l.includes((lg + 6) % 7) ? 1 : 0) + t.filter(x => !l.includes(x)).length * 4; };
   let bom = null; for (let b = 0; b < 128; b++) { const l = todos.filter(x => b >> x & 1); if (l.length === n && l.includes(lg) && (!bom || nota(l) < nota(bom))) bom = l; } return bom || t;
 }
+/* ele ditou o treino, ou só pediu um? "6 de 800", "3x10 min" e "10 leve, 20 firme" é ditar. "de 40 minutos" é só o tempo que ele tem */
+let ditouVez = false;
+const ditou = t => { const s = semAc(t).replace(/\bdia \d{1,2}(?: ?(?:\/|de) ?\w+)?/g, ' ').replace(/\b\d{1,2}(?:\/\d{1,4}|[h:]\d{0,2})/g, ' '); return /\b\d{1,2} ?(?:x|×|vezes|tiros?|series?|repetic\w+|blocos?|subidas?|de \d)/.test(s) || (s.match(/\d+(?:[.,]\d+)?/g) || []).length > 1 || /\b(?:dois|duas|tres|quatro|cinco|seis|sete|oito|nove|dez|doze|quinze|vinte) (?:tiros?|series?|repetic\w+|blocos?|vezes|subidas?)\b/.test(s); };
+/* o tempo total só vale se foi ele que disse. ela gosta de completar com um número redondo */
+const disseMin = m => m != null && (new RegExp(`\\b${Math.round(m)}\\b`).test(txtDaVez) || /\bhoras?\b|\b\d ?h\b/.test(semAc(txtDaVez))), disseNum = () => /\d|\b(?:um|uma|dois|duas|tres|quatro|cinco|seis|nenhum|sem|so)\b/.test(semAc(txtDaVez));
+const achata = l => (Array.isArray(l) ? l : []).flatMap(p => Array.isArray(p?.partes) ? Array.from({length: Math.min(n1(p.vezes, 1, 12) || 1, 12)}, () => achata(p.partes)).flat() : [p]).slice(0, 30);
+/* o que ele chamou pelo nome vale mais do que as partes que ela inventou */
+const PELO_NOME = [['escada', /\b(?:piramide|escad\w*|sanfona)\b/], ['subida', /\b(?:subidas?|ladeiras?|morro)\b/], ['fartlek', /\bfartlek\b/], ['progressivo', /\bprogressiv\w+\b/]];
+/* ela montou sem ele ter ditado: fica o treino do livro mais parecido, na dose certa */
+function parecido(partes) {
+  const nome = PELO_NOME.find(([, r]) => r.test(semAc(txtDaVez))); if (nome) return nome[0];
+  const f = partes.filter(p => p.x || !/leve|solto/.test(p.z)); if (!f.length) return 'retas';
+  const z = new Set(f.map(p => p.z)), b = f.find(p => p.x) || f[0], q = b.q;
+  if (/\b(?:sob|sub|ladeira)/i.test(f.map(p => p.nome).join(' '))) return 'subida';
+  if (f.length === 2 && z.has('limiar') && (z.has('tiro') || z.has('p5'))) return 'mistura'; if (f.length > 3 || z.size > 2) return 'escada';
+  if (z.has('p42')) return classeL() === 'm' ? 'ritmo' : 'meia'; if (z.has('p21')) return 'meia'; if (b.z === 'p10') return 'dez';
+  if (b.z === 'limiar') return !b.x ? 'continuo' : q.min ? 'minutos' : 'blocos'; if (q.min >= 2) return 'tres'; if (!q.km) return 'fartlek';
+  return q.km <= .25 ? 'duzentos' : q.km <= .5 ? 'curtos' : q.km < .9 ? 'tiros' : 'quilometros';
+}
+const DO_TIPO = {firme: 'blocos', tiro: 'curtos', subida: 'subida', variado: 'fartlek', progressivo: 'progressivo'};
+/* os códigos da biblioteca que às vezes escapam na fala */
+const semCodigo = t => t.replace(/\blongofim\b/gi, 'longão terminando no ritmo').replace(/\blongoblocos\b/gi, 'longão com blocos no ritmo').replace(/\b(?:o|um) regenera\b/gi, 'um leve bem curto').replace(/\bregenera\b/gi, 'leve bem curto');
 /* devolve {ordens, lembra, esquece, nota} */
 function ordensDaIA(l) {
   const r = {ordens: [], lembra: [], esquece: [], notas: [], abre: null}, fim = ultimaProva().data, bom = (d, de = hoje) => ehData(d) && d >= de && d <= fim ? d : null;
-  for (const o of (Array.isArray(l) ? l : []).slice(0, 8)) {
-    if (!o || typeof o !== 'object') continue; const d = bom(o.dia), p = t => r.ordens.push(t);
+  for (let o of (Array.isArray(l) ? l : []).slice(0, 8)) {
+    if (!o || typeof o !== 'object') continue; const d = bom(o.dia), p = t => r.ordens.push(t), nomeL = x => { const id = String(x || '').trim().toLowerCase(); return Object.hasOwn(LIVRO, id) ? id : ''; };
+    if (o.faz === 'montar') o = {...o, faz: 'estrutura'};
+    /* pediu um treino e ela inventou as partes, ou usou o ajuste no lugar da biblioteca: vira treino do livro */
+    if (o.faz === 'estrutura' && !ditouVez) { const q = achata(o.partes).map(parteDaIA).filter(Boolean); if (q.length) { o = {faz: 'treino', dia: o.dia, treino: parecido(q), onde: o.onde, minutos: o.minutos}; r.trocou = true; } }
+    else if (o.faz === 'ajustar' && !o.vezes && !o.metros && !o.cada_min && !o.cada_seg && !o.km) { const id = nomeL(o.treino) || nomeL(o.tipo) || DO_TIPO[o.tipo] || ''; if (id) o = {...o, faz: 'treino', treino: id === 'ritmo' && classeL() !== 'm' ? 'meia' : id}; }
     if (o.faz === 'ajustar' && d) {
       const a = {}, tp = TIPO_IA.includes(o.tipo) && o.tipo, x = pl.dias[d], agoraJ = x && !x.foi && !x.perdeu ? pecas(x).jeito : null; if (tp && tp !== agoraJ) a.jeito = tp;
       const min = n1(o.minutos, 8, 300), km = n1(o.km, 1, 42), n = n1(o.vezes, 1, 40), me = n1(o.metros, 100, 5000), cm = n1(o.cada_min, .5, 30), cs = n1(o.cada_seg, 10, 180), de = n1(o.descanso_min, .25, 8);
       if (min) a.min = Math.round(min); if (km && !min) a.km = Math.round(km * 2) / 2 || km; if (n) a.n = Math.round(n); if (me) a.dist = me / 1000; if (cm) a.cada = cm; if (cs) a.seg = Math.round(cs); if (de) a.desc = Math.round(de * 2) / 2 || .5;
       if (o.esforco) a.forca = o.esforco === 'mais' ? 1 : -1; if (/^(rua|esteira|pista|trilha)$/.test(o.onde || '')) a.onde = o.onde;
       if (Object.keys(a).length) p({t: 'aj', d, a});
-    } else if (o.faz === 'montar' && d) { const v = livreDaIA(o, d); if (v) { p({t: 'aj', d, a: {livre: v.livre}}); if (v.cortou) r.notas.push('Encurtei o que ela montou pra caber no seu volume de hoje.'); } }
+    } else if (o.faz === 'treino' && d) {
+      /* da biblioteca: ela diz qual, o app diz quanto. nome que não existe ou que não cabe nele não passa */
+      let id = nomeL(o.treino); const m0 = n1(o.minutos, 15, 240), min = disseMin(m0) ? m0 : null; if (!id) continue; let dd = d;
+      /* escolheu o que já estava lá: entra o próximo que combina */
+      if (pl.dias[d] && id === (E.cfg.ajustes?.[d]?.livro || pl.dias[d].lv) && !min && !o.esforco && !o.onde && origD(d) && !pl.dias[d].foi && !pl.dias[d].perdeu) { const q = combinam(d)[0]; if (q) { id = q.id; r.trocou = true; } }
+      const t = LIVRO[id], a = {livro: id};
+      if (t.longo) { const w = pl.semanas.find(w => d >= w.seg && d <= w.dom), x = w?.ses.find(x => (x.orig || x).tipo === 'longo' && x.data >= hoje && vivoEm(x.data) && !E.feitos[x.data]); if (!x) { r.notas.push('Esse é pro longão, e o desta semana já foi.'); continue; } dd = x.data; if (!serveL(id, dd)) { r.notas.push('O longão desta semana ainda é curto pra ter ritmo de prova dentro.'); continue; } }
+      if (min) a.min = Math.round(min); if (o.esforco) a.forca = o.esforco === 'mais' ? 1 : -1; if (/^(rua|esteira|pista|trilha)$/.test(o.onde || '')) a.onde = o.onde; p({t: 'aj', d: dd, a});
+    } else if (o.faz === 'estrutura' && d) { const v = livreDaIA(o, d); if (v) { p({t: 'aj', d, a: {livre: v.livre}}); if (v.cortou) r.notas.push('Encurtei o que ela montou pra caber no seu volume de hoje.'); } }
     else if (o.faz === 'passar' && d && bom(o.para) && o.para !== d) p({t: 'move', de: d, para: o.para});
     else if (o.faz === 'folga' && d) p({t: 'folga', l: [d]});
     else if (o.faz === 'pausar' && d) { const ate = bom(o.ate, d) || d; p({t: 'viagem', de: d, ate, corre: !!o.corre, viagem: o.motivo === 'viagem', ...(o.corre && /^(esteira|pista|trilha)$/.test(o.onde || '') && {onde: o.onde})}); }
@@ -277,10 +348,10 @@ function ordensDaIA(l) {
     else if (o.faz === 'dias') { const nd = l1 => (Array.isArray(l1) ? l1 : l1 ? [l1] : []).map(x => DS.indexOf(semAc(x).slice(0, 3))).filter(x => x >= 0), sai = nd(o.tira), entra = nd(o.poe), lista = nd([o.dias, o.dias_semana, o.dia_semana].find(Array.isArray)), nq = n1(o.quantos, 3, 6), ds = [...new Set(nq && !lista.length && !entra.length && !sai.length ? melhoresDias(Math.round(nq)) : sai.length || entra.length ? [...E.cfg.dias, ...entra].filter(x => !sai.includes(x)) : lista)].sort(), lg = DS.indexOf(semAc(o.longao || '').slice(0, 3)); if (ds.length > 2 && ds.join() !== E.cfg.dias.join()) p({t: 'dias', l: ds}); if (lg >= 0 && lg !== E.cfg.longo) p({t: 'longo', d: lg}); }
     else if (o.faz === 'longao' && DS.indexOf(semAc(o.dia_semana || '').slice(0, 3)) >= 0) p({t: 'longo', d: DS.indexOf(semAc(o.dia_semana).slice(0, 3))});
     else if (o.faz === 'volume' && o.esforco) p({t: 'ajuste', n: o.esforco === 'mais' ? 1 : -1});
-    else if (o.faz === 'gosto') { const g = {}; if (n1(o.fortes, 0, 2) != null) g.fortes = Math.round(o.fortes); if (/^(tiro|firme|subida|variado)$/.test(o.tipo || '')) g.tipo = o.tipo; if (n1(o.km, 8, 36)) g.teto = Math.round(o.km); if (Object.keys(g).length) p({t: 'gosto', ...g}); }
-    else if (o.faz === 'prova' && ehData(o.dia) && o.dia > hoje && entre(hoje, o.dia) < 800) { const km = n1(o.km, 1, 100), ch = semAc(o.nome || '').replace(/[^a-z0-9 ]/g, ' '), pesa = q => [...new Set(semAc(`${q.nome} ${q.cidade}`).split(/\s+/))].filter(w => w.length > 2 && !/^(meia|maratona|internacional|corrida|run|dos|das|21k)$/.test(w) && ch.includes(w)).length, z = PROVAS.filter(q => q.data > hoje && Math.abs(entre(q.data, o.dia)) < 32 && (!km || q.kms.some(k => Math.abs(k - km) < 1)) && (q.data === o.dia || pesa(q) > 0)).sort((a, b) => pesa(b) - pesa(a) || (b.data === o.dia) - (a.data === o.dia) || Math.abs(entre(a.data, o.dia)) - Math.abs(entre(b.data, o.dia)))[0]; if (z && z.data !== o.dia && !txtDaVez.includes(String(dt(o.dia).getDate()))) { o.dia = z.data; o.nome = ''; } p({t: o.principal ? 'troca' : 'prova', l: [o.dia], km: km && (Math.abs(km - 42) < .5 ? 42.195 : Math.abs(km - 21) < .5 ? 21.0975 : km), ...(o.nome && {nome: curtinho(o.nome, 40)})}); }
+    else if (o.faz === 'gosto') { const g = {}; if (n1(o.fortes, 0, 2) != null && disseNum()) g.fortes = Math.round(o.fortes); if (o.medida === 'min' || o.tipo === 'tempo') g.medida = 'min'; else if (o.medida === 'km') g.medida = 'km'; if (/^(tiro|firme|subida|variado)$/.test(o.tipo || '')) g.tipo = o.tipo; if (n1(o.km, 8, 36) && disseNum()) g.teto = Math.round(o.km); if (Object.keys(g).length) p({t: 'gosto', ...g}); }
+    else if (o.faz === 'prova' && ehData(o.dia) && o.dia > hoje && entre(hoje, o.dia) < 800 && !(E.cfg.provas.some(q => q.data === o.dia) && !o.principal)) { const km = n1(o.km, 1, 100), ch = semAc(o.nome || '').replace(/[^a-z0-9 ]/g, ' '), pesa = q => [...new Set(semAc(`${q.nome} ${q.cidade}`).split(/\s+/))].filter(w => w.length > 2 && !/^(meia|maratona|internacional|corrida|run|dos|das|21k)$/.test(w) && ch.includes(w)).length, z = PROVAS.filter(q => q.data > hoje && Math.abs(entre(q.data, o.dia)) < 32 && (!km || q.kms.some(k => Math.abs(k - km) < 1)) && (q.data === o.dia || pesa(q) > 0)).sort((a, b) => pesa(b) - pesa(a) || (b.data === o.dia) - (a.data === o.dia) || Math.abs(entre(a.data, o.dia)) - Math.abs(entre(b.data, o.dia)))[0]; if (z && z.data !== o.dia && !txtDaVez.includes(String(dt(o.dia).getDate()))) { o.dia = z.data; o.nome = ''; } p({t: o.principal ? 'troca' : 'prova', l: [o.dia], km: km && (Math.abs(km - 42) < .5 ? 42.195 : Math.abs(km - 21) < .5 ? 21.0975 : km), ...(o.nome && {nome: curtinho(o.nome, 40)})}); }
     else if (o.faz === 'tirar_prova' && ehData(o.dia)) p({t: 'tira', l: [o.dia]});
-    else if (o.faz === 'correu' && ehData(o.dia) && o.dia <= hoje && entre(o.dia, hoje) < 15) p({t: 'feito', l: [o.dia], ...(n1(o.km, .5, 100) && {km: o.km}), ...(n1(o.segundos, 120, 60000) && {seg: Math.round(o.segundos)})});
+    else if (o.faz === 'correu' && ehData(o.dia) && o.dia <= hoje && entre(o.dia, hoje) < 15 && !(E.feitos[o.dia]?.km && Math.abs(E.feitos[o.dia].km - (n1(o.km, .5, 100) ?? E.feitos[o.dia].km)) < .3 && !n1(o.segundos, 120, 60000))) p({t: 'feito', l: [o.dia], ...(n1(o.km, .5, 100) && {km: o.km}), ...(n1(o.segundos, 120, 60000) && {seg: Math.round(o.segundos)})});
     else if (o.faz === 'nao_correu' && ehData(o.dia) && o.dia <= hoje && entre(o.dia, hoje) < 15) p({t: 'furo', l: [o.dia]});
     else if (o.faz === 'alvo' && ehData(o.dia) && n1(o.segundos, 600, 60000)) p({t: 'alvo', d: o.dia, seg: Math.round(o.segundos)});
     else if (o.faz === 'desmarcar' && E.feitos[o.dia]) p({t: 'desmarca', l: [o.dia]});
@@ -290,6 +361,8 @@ function ordensDaIA(l) {
     else if (o.faz === 'desfazer') p({t: 'desfaz'});
     else if (o.faz === 'abrir' && TELAS_IA[o.tela]) r.abre = o.tela;
   }
+  /* passou o treino de um dia e quer outro no lugar dele: primeiro sai, depois entra */
+  r.ordens.sort((a, b) => (b.t === 'move') - (a.t === 'move'));
   /* folga e mudança de dia pro mesmo treino: vale a folga, e o motor já procura outro lugar pra ele */
   const fg = r.ordens.filter(q => q.t === 'folga').flatMap(q => q.l); r.ordens = r.ordens.filter(q => q.t !== 'move' || !fg.includes(q.de)); return r;
 }
@@ -312,16 +385,22 @@ async function treinador(txt, papo, {signal, aoTexto, conta, cuidado} = {}) {
   const s = semAc(txt), pergunta = /\?\s*$/.test(txt), soPergunta = pergunta && !MANDOU.test(s), querTreino = PEDE_TREINO.test(s) && !soPergunta;
   const antes = papo.slice(-8).map(m => ({role: m.q === 'eu' ? 'user' : 'model', parts: [{text: m.q === 'eu' ? m.t : JSON.stringify({ordens: m.o || [], pediu: !!m.o, fala: m.t})}]}));
   while (antes.length && antes[0].role !== 'user') antes.shift();
-  txtDaVez = txt; const falaDeProva = /\b(provas?|meia|maratona|21 ?k|10 ?k|inscri\w*|corrida de rua|sao silvestre)\b/.test(s);
-  const extra = [falaDeProva && `PROVAS QUE O APP CONHECE (use a data daqui; se a que ele quer não está, pergunte a data):\n${PROVAS.filter(p => p.data > hoje).map(p => `${p.data} ${p.nome}, ${p.cidade}, ${p.kms.map(k => num(k)).join(' ou ')} km`).join('\n')}`, conta && `CONTA QUE O APP FEZ PRA ESTA PERGUNTA (está certa: use, com as suas palavras, sem contradizer): ${conta}`, cuidado && `CUIDADO (é de saúde, tem que estar na resposta, com as suas palavras): ${cuidado}`, querTreino && 'ELE PEDIU UM TREINO MONTADO: a resposta tem que trazer a ordem montar, com as partes. Se acha pesado, monte mais leve.'].filter(Boolean), retrato = retratoIA();
-  const pede = (mais1 = '') => chamaIA(corpoIA(QUEM + EXEMPLOS_IA, [...antes, {role: 'user', parts: [{text: `${[retrato, ...extra].join('\n\n')}\n\n---\nMENSAGEM: ${txt}${mais1}`}]}]), true, {signal, aoTexto: x => aoTexto?.(passaLimpo(falaParcial(x)))});
+  txtDaVez = txt; ditouVez = ditou(txt) || s.length < 45 && /^(?:sim|isso|pode|faz|faca|bora|ok|beleza|manda|coloca|bota|poe|quero ess[ea]|ess[ea])\b/.test(s) && papo.slice(-4).some(m => m.q === 'eu' && ditou(m.t)); const falaDeProva = /\b(provas?|meia|maratona|21 ?k|10 ?k|inscri\w*|corrida de rua|sao silvestre)\b/.test(s);
+  const extra = [falaDeProva && `PROVAS QUE O APP CONHECE (use a data daqui; se a que ele quer não está, pergunte a data):\n${PROVAS.filter(p => p.data > hoje).map(p => `${p.data} ${p.nome}, ${p.cidade}, ${p.kms.map(k => num(k)).join(' ou ')} km`).join('\n')}`, conta && `CONTA QUE O APP FEZ PRA ESTA PERGUNTA (está certa: use, com as suas palavras, sem contradizer): ${conta}`, cuidado && `CUIDADO (é de saúde, tem que estar na resposta, com as suas palavras): ${cuidado}`, querTreino && 'ELE PEDIU UM TREINO: a resposta tem que trazer a ordem ' + (ditouVez ? 'estrutura, com os números que ele disse. Se acha pesado, diga na fala.' : 'treino, com um nome da BIBLIOTECA. Se acha pesado, escolha um mais leve.')].filter(Boolean), retrato = retratoIA();
+  const pede = (mais1 = '') => chamaIA(corpoIA(QUEM + CARTILHA + EXEMPLOS_IA, [...antes, {role: 'user', parts: [{text: `${[retrato, ...extra].join('\n\n')}\n\n---\nMENSAGEM: ${txt}${mais1}`}]}]), true, {signal, aoTexto: x => aoTexto?.(passaLimpo(falaParcial(x)))});
   let j = leJson(await pede()); if (!j) throw falha('erro'); let o = ordensDaIA(j.ordens);
   /* disse que mexeu e não mandou ordem que preste: pede de novo, uma vez */
   const nada = () => !o.ordens.length && !o.lembra.length && !o.esquece.length && !o.abre, disse = () => /\b(montei|ajustei|troquei|passei|mudei|coloquei|deixei|encurtei|cortei|movi|marquei|adicionei|guardei|anotei)\b/i.test(j.fala || '');
   if (nada() && (querTreino || disse() && !soPergunta)) { const k = leJson(await pede('\n\n(Na resposta de antes faltaram as ordens, ou elas vieram incompletas. Mande de novo, com as ordens completas.)').catch(e => { if (e.code === 'parou') throw e; return ''; })); if (k) { const o2 = ordensDaIA(k.ordens); if (o2.ordens.length || o2.lembra.length) { j = k; o = o2; } else if (!disse()) j = k; } }
-  let fala = maiuscula(passaLimpo(j.fala) || ' ').trim().replace(/([\p{L}\d%])$/u, '$1.');
+  let fala = maiuscula(semCodigo(passaLimpo(j.fala)) || ' ').trim().replace(/([\p{L}\d%])$/u, '$1.');
+  fala = fala.replace(/([.?!]\s+)([a-zà-ú])/g, (_, a, b) => a + b.toUpperCase());
+  /* data que não está em lugar nenhum do que ela recebeu é chute */
+  { const datasOk = new Set((retrato + extra.join(' ')).match(/\d{4}-\d{2}-\d{2}/g) || []), md = new Set([...datasOk].map(d => `${+d.slice(8)} ${+d.slice(5, 7)}`)), boas = frases(fala).filter(f => [...semAc(f).matchAll(/\b(\d{1,2}) de (janeiro|fevereiro|marco|abril|maio|junho|julho|agosto|setembro|outubro|novembro|dezembro)\b/g)].every(m => md.has(`${+m[1]} ${MES.findIndex(x => semAc(x) === m[2]) + 1}`) || semAc(txt).includes(m[0]))).join('').trim(); if (boas) fala = boas; }
+  /* só perguntou, e ela respondeu como se já tivesse mexido: fica a resposta, sai a mudança */
+  if (soPergunta && o.ordens.length && disse()) { o.ordens = []; fala = frases(fala).filter(f => !/\b(montei|ajustei|troquei|passei|mudei|coloquei|deixei|encurtei|cortei|movi|marquei|adicionei)\b/i.test(f)).join('').trim() || 'Eu deixaria como está.'; }
+  if (!o.abre && /\b(?:basead[oa]s?|estudos?|cientific\w*|ciencia|fontes?|de onde (?:vem|saiu|tirou|tiraram))\b/.test(s)) o.abre = 'estudos';
   if (nada() && disse() && !soPergunta) fala = 'Não consegui montar essa mudança. Me diz o dia e o que você quer, em uma frase?';
-  if (o.ordens.length) { const ds = [...new Set(o.ordens.flatMap(q => [q.d, q.de, q.para, q.ate, ...(q.l || [])]).filter(ehData))], base = [txt, conta, JSON.stringify(j.ordens).replace(/-/g, ' '), ...ds.map(d => `${linhaIA(d)} ${dt(d).getDate()}`)].join(' '); const boas = frases(fala).filter(f => soComFato(f, base)).join('').trim(); fala = boas; }
+  if (o.ordens.length) { const ds = [...new Set(o.ordens.flatMap(q => [q.d, q.de, q.para, q.ate, ...(q.l || [])]).filter(ehData))], base = [txt, conta, o.trocou ? '' : JSON.stringify(j.ordens).replace(/-/g, ' '), ...ds.map(d => `${linhaIA(d)} ${dt(d).getDate()}`)].join(' '); const boas = frases(fala).filter(f => soComFato(f, base)).join('').trim(); fala = boas; }
   return {fala, pediu: j.pediu !== false && !soPergunta, sugere: (Array.isArray(j.sugere) ? j.sugere : []).map(x => maiuscula(curtinho(x, 60) || ' ').trim()).filter(x => x && !/^(quer|quero saber|prefere|precisa|como foi|vou|alguma dica)\b/i.test(x)).slice(0, 3), brutas: (Array.isArray(j.ordens) ? j.ordens : []).slice(0, 6), ...o};
 }
 /* 2. um recado curto: o de hoje, e o que ela achou da corrida que acabou de entrar. número que não está nos fatos é inventado, e aí o recado não vai pra tela */

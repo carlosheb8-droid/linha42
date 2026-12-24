@@ -4,7 +4,7 @@ import {createHash} from 'node:crypto';
 import {createRequire} from 'node:module';
 const {transformSync} = createRequire(import.meta.url)('esbuild');
 const CASA = process.argv[2] || 'https://carlosheb8-droid.github.io/linha42/', S = n => le(`src/${n}`, 'utf8');
-const js = ['motor', 'ajuste', 'provas', 'texto', 'mudar', 'relogio', 'tela', 'paradas', 'viagem', 'fatos', 'ia', 'conversa', 'oficina', 'jeito', 'prova', 'forca', 'diario', 'comeco', 'telas', 'guia', 'treinador', 'inicio'].map(n => S(n + '.js').replace(/^if \(typeof (?:module|require) .*$/gm, '')).join('\n').replace('@@CONFERE@@', S('confere.txt').trim());
+const js = ['motor', 'ajuste', 'provas', 'texto', 'mudar', 'relogio', 'tela', 'paradas', 'viagem', 'fatos', 'ia', 'conversa', 'oficina', 'jeito', 'prova', 'forca', 'treinos', 'diario', 'comeco', 'telas', 'guia', 'treinador', 'inicio'].map(n => S(n + '.js').replace(/^if \(typeof (?:module|require) .*$/gm, '')).join('\n').replace('@@CONFERE@@', S('confere.txt').trim());
 /* duas funções com o mesmo nome em arquivos diferentes: a segunda apaga a primeira sem avisar */
 { const n = {}; for (const m of js.matchAll(/^(?:async )?function (\w+)\(/gm)) n[m[1]] = (n[m[1]] || 0) + 1; const d = Object.keys(n).filter(k => n[k] > 1); if (d.length) throw new Error('função repetida: ' + d.join(', ')); }
 const min = transformSync(`(() => {\n${js}\n})();`, {minify: true, target: 'safari15', charset: 'utf8'}).code.trim().replace(/<\/script/g, '<\\/script'), css = transformSync(S('estilo.css') + S('conteudo.css'), {loader: 'css', minify: true, target: 'safari15', charset: 'utf8'}).code.trim();

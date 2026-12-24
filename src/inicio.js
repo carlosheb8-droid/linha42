@@ -1,5 +1,5 @@
 /* inicio.js: liga tudo */
-const VISTAS = {abre: vAbre, dono: vDono, quiz: vQuiz, hoje: vHoje, viagem: vViagem, caminho: vCaminho, relogio: vRelogio, feito: vFeito, prova: vProva, forca: vForca}, SUB = /^(relogio|feito|quiz|prova|forca)$/;
+const VISTAS = {abre: vAbre, dono: vDono, quiz: vQuiz, hoje: vHoje, viagem: vViagem, caminho: vCaminho, relogio: vRelogio, feito: vFeito, prova: vProva, forca: vForca, livro: vLivro, ciencia: vCiencia}, SUB = /^(relogio|feito|quiz|prova|forca|livro|ciencia)$/;
 let convite = null, cresceu = false;
 const podeInstalar = () => !instalado && (ios || !!convite);
 function pinta() {
@@ -96,7 +96,7 @@ const ACOES = {
   cola: async () => { let p; try { p = navigator.clipboard.readText(); } catch (e) { p = Promise.reject(e); } naMao = true; avisoR = ''; pinta(); let t = ''; try { t = (await p).trim(); } catch {} if (t && !$('#k')?.value) ligaRelogio(t); else $('#k')?.focus(); },
   liga: () => ligaRelogio(),
   desliga: desligaRelogio,
-  abretela: b => { const x = b.dataset.x; fecha(); if (x === 'forca' || x === 'aquecimento') { rotF = x === 'forca' ? 'a' : 'q'; return abrePag('forca'); } if (x === 'prova') { provaId = pl.alvo.id; return abrePag('prova'); } vai({relogio: 'relogio', mapa: 'viagem', plano: 'caminho'}[x]); },
+  abretela: b => { const x = b.dataset.x; fecha(); if (x === 'forca' || x === 'aquecimento') { rotF = x === 'forca' ? 'a' : 'q'; return abrePag('forca'); } if (x === 'prova') { provaId = pl.alvo.id; return abrePag('prova'); } if (x === 'treinos') return abrePag('livro'); if (x === 'estudos') return abrePag('ciencia'); vai({relogio: 'relogio', mapa: 'viagem', plano: 'caminho'}[x]); },
   confere: async b => { b.querySelector('.fim').textContent = 'Conferindo…'; if (R.falta) await reconfere(); await sincroniza(true); if (vista === 'relogio') pinta(); },
   retrato: usaRetrato,
   semretrato: () => { R.retrato = null; guardaR(); pinta(); },

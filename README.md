@@ -7,6 +7,7 @@ O plano é calculado no aparelho de quem usa, sem cadastro. Pedido curto ("só t
 - `src/motor.js`: do que a pessoa corre hoje até a prova
 - `src/texto.js` e `src/mudar.js`: "quero uma meia em julho" vira mudança no plano
 - `src/ajuste.js` e `src/oficina.js`: cada treino em peças, pra pessoa mexer
+- `src/treinos.js`: a biblioteca de treinos na tela e a página com o estudo por trás de cada regra. Os treinos em si estão em `LIVRO`, no `motor.js`
 - `src/fatos.js` (as contas que a IA recebe prontas), `src/ia.js`: o que a IA recebe, o que ela pode pedir, e a peneira do que ela devolve
 - `src/conversa.js` e `src/treinador.js`: a conversa, o recado do dia e a volta de tudo que mudou
 - `src/viagem.js` e `src/paradas.js`: o trem, o mapa e as paradas até a prova

@@ -1,6 +1,5 @@
 /* oficina.js: cada treino em peças, e o plano do jeito da pessoa */
 let T = null;
-const TIPO_T = [['leve', 'Leve'], ['firme', 'Firme'], ['tiro', 'Tiro'], ['subida', 'Subida'], ['variado', 'Variado'], ['progressivo', 'Progressivo'], ['ritmo', 'Ritmo de prova']];
 const passo = (t, v, k, a, b, o = {}) => `<div class="pas"><span>${t}</span><button class="mm" data-a="aj" data-k="${k}" data-x="${a}" aria-label="${t}: menos" ${o.min ? 'disabled' : ''}>−</button><output>${v}</output><button class="mm" data-a="aj" data-k="${k}" data-x="${b}" aria-label="${t}: mais">+</button></div>`;
 const grupo = (t, k, l, sim) => `<div class="gr"><p>${t}</p><div class="fichas" role="radiogroup" aria-label="${t}">${l.map(([v, n]) => `<button role="radio" aria-checked="${v === sim}" data-a="aj" data-k="${k}" data-x="${v}">${n}</button>`).join('')}</div></div>`;
 const minT = x => Math.round(tempoT(x.passos, pl.r) / 300) * 5 || 5, relog = m => `${Math.floor(m)}:${p2(Math.round(m % 1 * 60))}`;
@@ -11,13 +10,15 @@ function pintaTreino() {
   if (m.jeito !== 'teste' && m.jeito !== 'anda') {
     h += grupo('Como você tá', 'forca', [[-1, 'Cansado'], [0, 'Normal'], [1, 'Voando']], a.forca || 0) + `<div class="passos-t">${passo('Tempo', comHora(min), 'min', min - 5, min + 5, {min: min <= 10})}`;
     if (bl) h += passo(m.jeito === 'subida' ? 'Subidas' : 'Repetições', m.n, 'n', m.n - 1, m.n + 1, {min: m.n <= 1}) + (m.desc ? passo('Descanso', relog(m.desc), 'desc', m.desc - .5, m.desc + .5, {min: m.desc <= .5}) : '');
+    if (m.dura) h += passo('Firme', `${m.dura} min`, 'dura', m.dura - (m.dura > 12 ? 5 : 2), m.dura + (m.dura >= 10 ? 5 : 2), {min: m.dura <= 6});
+    else if (m.voltas) h += passo('Quantas vezes', m.voltas, 'voltas', m.voltas - 1, m.voltas + 1, {min: m.voltas <= 1});
     else if (m.corrido) h += passo('No ritmo', `${num(m.corrido)} km`, 'corrido', m.corrido - 1, m.corrido + 1, {min: m.corrido <= 1});
-    else if (m.jeito !== 'livre') h += passo('Distância', `${num(x.km)} km`, 'km', x.km - (x.km > 6 ? 1 : .5), x.km + (x.km >= 6 ? 1 : .5), {min: x.km <= 1.5});
+    else if (!bl && m.jeito !== 'livre') h += passo('Distância', `${num(x.km)} km`, 'km', x.km - (x.km > 6 ? 1 : .5), x.km + (x.km >= 6 ? 1 : .5), {min: x.km <= 1.5});
     h += '</div>';
-    if ('dist' in m) h += grupo('Cada uma', 'dist', [[.2, '200 m'], [.4, '400 m'], [.6, '600 m'], [.8, '800 m'], [1, '1 km'], [1.6, '1,6 km'], [2, '2 km'], [3, '3 km']].filter(([v]) => m.jeito === 'tiro' ? v <= 1.6 : v >= .8), m.dist);
-    if (m.jeito === 'variado') h += grupo('Cada uma', 'cada', [[1, '1 min'], [2, '2 min'], [3, '3 min'], [5, '5 min'], [10, '10 min']], m.cada);
+    if ('dist' in m) h += grupo('Cada uma', 'dist', [[.2, '200 m'], [.4, '400 m'], [.6, '600 m'], [.8, '800 m'], [1, '1 km'], [1.6, '1,6 km'], [2, '2 km'], [3, '3 km']].filter(([v]) => m.jeito === 'mistura' ? v <= .8 : m.jeito === 'tiro' ? v <= 1.6 : v >= .8), m.dist);
+    if (m.jeito === 'variado') h += grupo('Cada uma', 'cada', [...new Set([1, 2, 3, 5, 8, 10, m.cada])].sort((a, b) => a - b).map(v => [v, `${num(v)} min`]), m.cada);
     if (m.jeito === 'subida') h += grupo('Cada uma', 'seg', [[20, '20 s'], [30, '30 s'], [45, '45 s'], [60, '1 min']], m.seg);
-    h += grupo('Trocar por', 'jeito', TIPO_T, m.jeito) + '<button class="vazio largo" data-a="monta">Pedir pro treinador montar</button>';
+    h += blocoTroca(T.d) + '<button class="vazio largo" data-a="monta">Pedir pro treinador montar</button>';
   }
   h += grupo('Onde', 'onde', [['rua', 'Rua'], ['esteira', 'Esteira'], ['pista', 'Pista'], ['trilha', 'Trilha']], x.onde || 'rua');
   if (Object.keys(a).length) h += '<button class="texto" data-a="original">Voltar ao original</button>';
@@ -25,7 +26,7 @@ function pintaTreino() {
 }
 /* um toque numa peça: o treino muda ali mesmo */
 function mexePeca(b) {
-  const k = b.dataset.k, v = /^(jeito|onde)$/.test(k) ? b.dataset.x : +b.dataset.x, d = T.d, orig = pl.dias[d].orig || pl.dias[d]; E.cfg.ajustes ??= {};
+  const k = b.dataset.k, v = /^(jeito|onde|livro)$/.test(k) ? b.dataset.x : +b.dataset.x, d = T.d, orig = pl.dias[d].orig || pl.dias[d]; E.cfg.ajustes ??= {};
   let a = somaAjuste(E.cfg.ajustes[d], {[k]: v});
   if (k === 'jeito' && v === pecas(orig).jeito) { a = {...(a.onde && {onde: a.onde})}; }
   if (Object.keys(a).length) E.cfg.ajustes[d] = a; else delete E.cfg.ajustes[d];

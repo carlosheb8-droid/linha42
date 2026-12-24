@@ -74,5 +74,5 @@ const ACOES_D = {
   todasd: () => { todasD = true; const y = scrollY; pinta(); scrollTo(0, y); }
 };
 /* tudo que as quatro partes põem na tela e nos botões */
-const ACOES_NOVAS = {...ACOES_C, ...ACOES_P, ...ACOES_F, ...ACOES_D};
+const ACOES_NOVAS = {...ACOES_C, ...ACOES_P, ...ACOES_F, ...ACOES_T, ...ACOES_D};
 function depoisDePintar() { mexeBonecos(); const n = $('#d-nota'); if (n) cresceNota(n); }

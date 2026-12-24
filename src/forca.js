@@ -159,7 +159,7 @@ function linhaForca(d) {
 const linhaAquece = x => linhaPlaca('q', 'joelho', .001, `Aquecimento, ${minF('q')} min`, `4 movimentos, depois ${x.passos[0]?.fase === 'aquece' ? `do trote de ${quanto(x.passos[0])}` : 'de um trote leve'}`);
 function secaoForca() {
   const l = letrasF(segunda(hoje)), n = Object.keys(l);
-  return `<h2>Além de correr</h2><ul class="linhas">${linhaPlaca(l[hoje] || vezF(), 'agacha', .999, 'Força', `${n.length ? `Nesta semana, ${lista(n.map(d => DIAS[dsem(d)]))}` : 'Nesta semana, melhor não'}. ${minF('a')} min`)}${linhaPlaca('q', 'joelho', .001, 'Aquecimento', `Antes de tiro, ritmo e subida. ${minF('q')} min`)}</ul>`;
+  return `<h2>Além de correr</h2><ul class="linhas">${linhaPlaca(l[hoje] || vezF(), 'agacha', .999, 'Força', `${n.length ? `Nesta semana, ${lista(n.map(d => DIAS[dsem(d)]))}` : 'Nesta semana, melhor não'}. ${minF('a')} min`)}${linhaPlaca('q', 'joelho', .001, 'Aquecimento', `Antes de tiro e de ritmo. ${minF('q')} min`)}</ul>`;
 }
 
 /* ---------- a página ---------- */
@@ -180,7 +180,7 @@ function porqueF(l) {
 }
 function vForca() {
   const seg = segunda(hoje), l = letrasF(seg), r = ROTINA[rotF], q = rotF === 'q', f = q && proxForte(), hj = feitasF()[hoje];
-  return `<button class="volta" data-a="voltac" aria-label="Voltar">${VOLTA}</button><header class="campo quiz passo-topo pag"><h1>${q ? 'Aquecimento' : 'Força'}</h1><p class="sub">${q ? 'Quatro movimentos antes de tiro, ritmo e subida. Entra depois do trote, com o corpo já quente.' : 'Perna mais forte gasta menos no mesmo ritmo. Duas vezes por semana, sem aparelho.'}</p>
+  return `<button class="volta" data-a="voltac" aria-label="Voltar">${VOLTA}</button><header class="campo quiz passo-topo pag"><h1>${q ? 'Aquecimento' : 'Força'}</h1><p class="sub">${q ? 'Quatro movimentos antes de tiro e de treino de ritmo. Entra depois do trote, com o corpo já quente.' : 'Perna mais forte gasta menos no mesmo ritmo. Duas vezes por semana, sem aparelho.'}</p>
   ${q ? '' : `${faixaSemana(seg)}<div class="dias-f" role="img" aria-label="Força nesta semana: ${esc(lista(Object.keys(l).map(d => `${DIAS[dsem(d)]}, rotina ${l[d].toUpperCase()}`)) || 'nenhum dia')}">${DIAC.map((_, i) => { const d = mais(seg, i), k = l[d]; return `<span>${k ? balaF(k, !!feitasF()[d]) : ''}</span>`; }).join('')}</div>`}</header>
   <section class="papel"><div class="fichas tres-f" role="radiogroup" aria-label="Rotina">${Object.entries(ROTINA).map(([k, x]) => `<button role="radio" aria-checked="${k === rotF}" data-a="fqual" data-x="${k}">${x.nome}</button>`).join('')}</div>
   <p>${q ? f ? `O próximo treino que pede isto é ${f.data === hoje ? 'o de hoje' : `o de ${quando(f.data)}`}: ${oTreino(f)}.` : 'Não tem treino forte pela frente no plano. Serve também antes de prova curta.' : porqueF(l)}</p><button class="cheio largo" data-a="fcomeca">Começar, ${minF(rotF)} min</button>
