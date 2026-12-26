@@ -159,7 +159,7 @@ function linhaForca(d) {
 const linhaAquece = x => linhaPlaca('q', 'joelho', .001, `Aquecimento, ${minF('q')} min`, `4 movimentos, depois ${x.passos[0]?.fase === 'aquece' ? `do trote de ${quanto(x.passos[0])}` : 'de um trote leve'}`);
 function secaoForca() {
   const l = letrasF(segunda(hoje)), n = Object.keys(l);
-  return `<h2>Além de correr</h2><ul class="linhas">${linhaPlaca(l[hoje] || vezF(), 'agacha', .999, 'Força', `${n.length ? `Nesta semana, ${lista(n.map(d => DIAS[dsem(d)]))}` : 'Nesta semana, melhor não'}. ${minF('a')} min`)}${linhaPlaca('q', 'joelho', .001, 'Aquecimento', `Antes de tiro e de ritmo. ${minF('q')} min`)}</ul>`;
+  return `${linhaPlaca(l[hoje] || vezF(), 'agacha', .999, 'Força', `${n.length ? `Nesta semana, ${lista(n.map(d => DIAS[dsem(d)]))}` : 'Nesta semana, melhor não'}. ${minF('a')} min`)}${linhaPlaca('q', 'joelho', .001, 'Aquecimento', `Antes de tiro e de ritmo. ${minF('q')} min`)}`;
 }
 
 /* ---------- a página ---------- */

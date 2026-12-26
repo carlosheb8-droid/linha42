@@ -22,7 +22,7 @@ const linhaL = (id, x, sim) => { const t = LIVRO[id]; return `<li><button role="
 /* dentro do Ajustar: três que combinam, e o resto a um toque */
 function blocoTroca(d) {
   const a = E.cfg.ajustes?.[d] || {}, l = combinam(d);
-  if (!T.todos) return `<div class="gr"><p id="tr-h">Trocar por</p><ul class="linhas troca" role="radiogroup" aria-labelledby="tr-h">${l.map(({id, x}) => linhaL(id, x, a.livro === id)).join('')}</ul><button class="texto" data-a="livros">Ver todos os treinos</button></div>`;
+  if (!T.todos) return `<div class="gr">${l.length ? `<p id="tr-h">Trocar por</p><ul class="linhas troca" role="radiogroup" aria-labelledby="tr-h">${l.map(({id, x}) => linhaL(id, x, a.livro === id)).join('')}</ul>` : ''}<button class="texto" data-a="livros">${l.length ? 'Ver todos os treinos' : 'Trocar por outro treino'}</button></div>`;
   return GRUPO_L.map(([g, ids]) => { const m = ids.filter(id => serveL(id, d)); return m.length ? `<div class="gr"><p>${g}</p><ul class="linhas troca" role="radiogroup" aria-label="${g}">${m.map(id => linhaL(id, comoFica(id, d), a.livro === id)).join('')}</ul></div>` : ''; }).join('');
 }
 

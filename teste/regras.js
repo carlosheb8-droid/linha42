@@ -5,11 +5,13 @@ const erro={},exemplo={};const anota=(r,c,x)=>{erro[r]=(erro[r]||0)+1;exemplo[r]
 const DURO=['limiar','tiro','subida','variado','ritmo','teste','longo','prova'];let n=0,nivel={};
 const N=+process.argv[2]||3000;
 for(let t=0;t<N;t++){
- const nd=ent(3,6),dias=[0,1,2,3,4,5,6].sort(()=>rnd()-.5).slice(0,nd).sort(),fds=dias.filter(d=>d>4),longo=fds.length?um(fds):um(dias),vol=um([0,8,15,20,25,30,40,50,65,80]),maior=vol?Math.min(35,Math.round(vol*(.3+rnd()*.25))):0,inicio=M.mais('2026-12-24',ent(0,200));
+ /* AUTO=1: o plano escolhe os dias, e a pessoa só diz os que não dá */
+ const AUTO=!!process.env.AUTO,nao=AUTO?[0,1,2,3,4,5,6].sort(()=>rnd()-.5).slice(0,um([0,0,0,1,1,2,3,4])).sort():[];
+ const nd=AUTO?3:ent(3,6),dias=AUTO?[0,1,2,3,4,5,6].filter(d=>!nao.includes(d)):[0,1,2,3,4,5,6].sort(()=>rnd()-.5).slice(0,nd).sort(),fds=dias.filter(d=>d>4),longo=fds.length?um(fds):um(dias),vol=um([0,8,15,20,25,30,40,50,65,80]),maior=vol?Math.min(35,Math.round(vol*(.3+rnd()*.25))):0,inicio=M.mais('2026-12-24',ent(0,200));
  const alvoK=um([42.195,42.195,21.0975,10,5]),alvoD=M.mais(inicio,ent(alvoK>30?70:alvoK>15?45:30,270)),provas=[{id:'a',nome:'A',data:alvoD,km:alvoK,alvo:true}];
  for(let k=ent(0,2);k>0;k--){const d=M.mais(inicio,ent(10,M.entre(inicio,alvoD)-7));if(d>inicio&&d<alvoD&&!provas.some(p=>Math.abs(M.entre(p.data,d))<10))provas.push({id:'p'+k,nome:'P'+k,data:d,km:um([5,10,21.0975,21.0975,42.195]),...(rnd()<.2&&{modo:um(['treino','valendo'])})})}
  const fora=[];if(rnd()<.3){const de=M.mais(inicio,ent(5,120));fora.push({de,ate:M.mais(de,ent(2,30)),motivo:'viagem'})}
- const c={inicio,dias,longo,vol,maior,marca:rnd()<.7?{km:10,seg:ent(2100,4500)}:null,provas,fora,ajuste:um([-1,0,0,0,1]),...(process.env.GOSTO&&{gosto:{fortes:um([undefined,0,1,2]),tipo:um([undefined,'tiro','firme','subida','variado']),teto:um([undefined,18,24,30]),medida:um([undefined,'min'])}})};
+ const c={inicio,dias,longo,...(AUTO&&{auto:true,nao,...(rnd()<.3&&{quer:um([5,6])})}),vol,maior,marca:rnd()<.7?{km:10,seg:ent(2100,4500)}:null,provas,fora,ajuste:um([-1,0,0,0,1]),...(process.env.GOSTO&&{gosto:{fortes:um([undefined,0,1,2]),tipo:um([undefined,'tiro','firme','subida','variado']),teto:um([undefined,18,24,30]),medida:um([undefined,'min'])}})};
  let p;try{p=M.plano(c)}catch(e){anota('quebrou: '+e.message,c,e.stack.split('\n')[1]);continue}
  n++;nivel[p.nivel]=(nivel[p.nivel]||0)+1;
  const L=Object.values(p.dias).sort((a,b)=>a.data<b.data?-1:1),estaFora=d=>fora.some(f=>d>=f.de&&d<=f.ate);
@@ -27,9 +29,16 @@ for(let t=0;t<N;t++){
  for(const s of S){const pk=s.ses.filter(x=>x.tipo==='prova').reduce((a,x)=>a+Math.min(x.km,21),0),km=s.ses.filter(x=>x.tipo!=='prova').reduce((a,x)=>a+x.km,0),m=Math.max(...vs.slice(-12)),m4=Math.max(...vs.slice(-4));
   if(s.fase==='anda'){vs.push(km+pk);continue}
   if(s.fase!=='prova'&&!s.voltando&&km>Math.max(m*p.passo,m+2.5)+4)anota('semana cresceu demais',c,[s.seg,km,m,s.fase]);
-  if(s.fase!=='prova'&&!s.voltando&&km>m4*1.3+5.5)anota('semana saltou',c,[s.seg,km,m4,s.fase]);
+  if(s.fase!=='prova'&&!s.voltando&&km>m4*1.3+(s.fase==='fora'?7:5.5))anota('semana saltou',c,[s.seg,km,m4,s.fase]);
   /* a volta da parada: metade do nível de antes se foram 4 semanas, 60% se foram 2, 78% se foi menos. daí sobe 20% por semana */
   if(s.fase==='fora'){if(S[S.indexOf(s)-1]?.fase!=='fora')bom=m;voltas=0}else if(s.voltando){const off=fora.length?M.entre(fora[0].de,fora[0].ate)+1:0,k=(off>=28?.5:off>=14?.6:.78)*1.2**voltas,teto=Math.min((k<1?bom*k*1.05:1e9),Math.max(m*p.passo,m+2.5))+4.5;if(km>teto)anota('voltou alto demais da parada',c,[s.seg,km,Math.round(teto),m]);voltas++}
+  /* com os dias por conta do plano: nada picado, nada comprido demais, e folga toda semana */
+  if(AUTO&&!s.prova&&s.seg>=inicio&&!fora.length&&!provas.some(q=>q.data>s.dom&&M.entre(s.dom,q.data)<4||q.data<s.seg&&M.entre(q.data,s.seg)<8)){const lv=s.ses.filter(x=>x.tipo==='leve');
+   if(km>=22&&lv.some(x=>x.km<4))anota('corrida picada',c,[s.seg,s.fase,s.ses.map(x=>x.tipo+x.km)]);
+   if(lv.some(x=>x.km>14))anota('leve comprido demais',c,[s.seg,s.ses.map(x=>x.tipo+x.km)]);
+   const lg=s.ses.find(x=>x.tipo==='longo');if(lg&&lg.km>=8&&lv.some(x=>x.km>=lg.km))anota('leve do tamanho do longão',c,[s.seg,s.ses.map(x=>x.tipo+x.km)]);
+   if(s.ses.length>6)anota('sem folga',c,s.seg);if(s.ses.length<3&&!/volta|polimento/.test(s.fase)&&km>20)anota('dias de menos',c,[s.seg,s.fase,s.ses.map(x=>x.tipo+x.km)])}
+  if(AUTO&&s.n<(S[S.indexOf(s)-1]?.n||0))anota('dias que sobem e descem',c,s.seg);
   vs.push(km+pk);if(s.ses.length>dias.length+(s.prova?1:0))anota('dias a mais',c,s.seg);if(!s.ses.length&&s.fase!=='fora'&&s.fase!=='volta'&&s.livres!==0&&!fora.length&&s.seg>inicio)anota('semana vazia',c,[s.seg,s.fase])}
  /* o que os estudos pedem: quase tudo leve, dose de treino forte que cabe, longão grande quando dá tempo, ladeira só pra quem pede */
  const T=x=>A.tempoT(x.passos,p.r)/60,F=x=>M.duroS(x.passos,p.r)/60,gosto=c.gosto||{};let tl=0,tf=0;

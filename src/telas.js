@@ -2,8 +2,8 @@
 const comecaEm = () => new Date().getHours() < 17 ? hoje : mais(hoje, 1);
 const semanaDe = d => segunda(d), dentro = d => pl.semanas.findIndex(w => d >= w.seg && d <= w.dom), ultimaProva = () => pl.provas[pl.provas.length - 1];
 const faz = d => E.feitos[d] && !E.feitos[d].nao, furou = d => !!E.feitos[d]?.nao;
-/* "até Buenos Aires", "até a SP City", "até os 21K de..." */
-const ate = p => /^Maratona de Buenos Aires$/.test(p.nome) ? 'Buenos Aires' : /^(\d)/.test(p.nome) ? `os ${p.nome}` : `a ${p.nome}`;
+/* "até Buenos Aires", "até o Rio", "até 14 de março", "até a Corrida do Bairro" */
+const ate = p => { const q = naLista(p); return q ? q.cidade === 'Rio de Janeiro' ? 'o Rio' : CIDADE_C[q.cidade] || q.cidade : semNome(p.nome) ? porExtenso(p.data) : `${/^\d/.test(p.nome) ? 'os' : 'a'} ${p.nome}`; };
 const quando = d => d === hoje ? 'hoje' : d === mais(hoje, 1) ? 'amanhã' : d === mais(hoje, -1) ? 'ontem' : DIAS[dsem(d)];
 const maiuscula = t => t ? t[0].toUpperCase() + t.slice(1) : '';
 const ENGR = '<button class="engr" data-a="config" aria-label="Configurações"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10.2 4.9L10.3 2.2L13.7 2.2L13.8 4.9L15.7 5.7L17.7 3.9L20.1 6.3L18.3 8.3L19.1 10.2L21.8 10.3L21.8 13.7L19.1 13.8L18.3 15.7L20.1 17.7L17.7 20.1L15.7 18.3L13.8 19.1L13.7 21.8L10.3 21.8L10.2 19.1L8.3 18.3L6.3 20.1L3.9 17.7L5.7 15.7L4.9 13.8L2.2 13.7L2.2 10.3L4.9 10.2L5.7 8.3L3.9 6.3L6.3 3.9L8.3 5.7Z"/><circle cx="12" cy="12" r="2.9"/></svg></button>';
@@ -11,18 +11,18 @@ const ENGR = '<button class="engr" data-a="config" aria-label="Configurações">
 /* ---------- abertura ---------- */
 const GLIFO = '<svg viewBox="0 0 46 20" aria-hidden="true"><path d="M0 10H36" stroke="#000" stroke-width="7"/><circle cx="35" cy="10" r="7.5" fill="#f6b40e" stroke="#000" stroke-width="4.5"/></svg>';
 function vAbre() {
-  return `<section class="campo abre"><p class="marca">${GLIFO}Linha 42</p><h1>Do primeiro km até Buenos Aires</h1><p class="lead">Um plano de corrida que se refaz quando a sua semana muda, com um treinador de IA pra conversar.</p>
-  <div class="demo"><p class="diz" id="diz"></p><div class="trilho" id="demo"></div></div><button class="cheio largo" data-v="quiz">Montar meu plano</button><p class="rodape">Uma pergunta só. Sem cadastro e sem pagar nada.</p></section>`;
+  return `<section class="campo abre"><p class="marca">${GLIFO}Linha 42</p><h1>Do primeiro km até Buenos&nbsp;Aires</h1><p class="lead">Um plano de corrida que se refaz quando a sua semana muda, com um treinador de IA pra conversar.</p>
+  <div class="demo"><p class="diz" id="diz"></p><div class="trilho" id="demo"></div></div><button class="cheio largo" data-v="quiz">Montar meu plano</button><p class="rodape">Duas perguntas. Sem cadastro e sem pagar nada.</p></section>`;
 }
 function vDono() {
   const a = pl.alvo, n = Math.ceil(entre(hoje, a.data) / 7);
-  return `<section class="campo abre"><p class="marca">${GLIFO}Linha 42</p><h1>Este link já traz um plano</h1><p class="lead">${n > 0 ? `${n} semanas até ${esc(ate(a))}` : esc(a.nome)}, ${veioNoLink.cfg.dias.length} dias por semana. É o seu?</p><div style="margin-top:auto"><button class="cheio largo" data-a="meu">É o meu, continuar</button><button class="texto meio" data-v="abre">Não, quero montar o meu</button></div></section>`;
+  return `<section class="campo abre"><p class="marca">${GLIFO}Linha 42</p><h1>Este link já traz um plano</h1><p class="lead">${n > 0 ? `${n} semanas até ${esc(ate(a))}` : esc(a.nome)}, ${pl.corre.dias.length} dias por semana. É o seu?</p><div style="margin-top:auto"><button class="cheio largo" data-a="meu">É o meu, continuar</button><button class="texto meio" data-v="abre">Não, quero montar o meu</button></div></section>`;
 }
 /* a demonstração usa o motor de verdade, com um corredor de exemplo */
 async function demo() {
   const el = $('#demo'), diz = $('#diz'), BA = PROVAS.filter(p => p.data > mais(hoje, 120)).pop();
   if (!BA) { $('.demo').hidden = true; return; }
-  const h = comecaEm(), c0 = {inicio: h, dias: [1, 3, 5, 6], longo: 6, vol: 20, maior: 8, marca: null, provas: [{id: 'alvo', nome: BA.nome, data: BA.data, km: BA.kms[0], alvo: true}], fora: [], trocas: [], extra: {}}, etapas = [{txt: `20 km por semana, quatro dias`, cfg: c0, p: agora(c0, {}, h)}];
+  const h = comecaEm(), c0 = {inicio: h, dias: [1, 3, 6], longo: 6, auto: true, nao: [], vol: 20, maior: 8, marca: null, provas: [{id: 'alvo', nome: BA.nome, data: BA.data, km: BA.kms[0], alvo: true}], fora: [], trocas: [], extra: {}}, etapas = [{txt: 'Corro 20 km por semana', cfg: c0, p: agora(c0, {}, h)}];
   for (const f of exemplos(c0, etapas[0].p).slice(0, 3)) { const a = etapas[etapas.length - 1], r = aplica(leFrase(f, {hoje: h, cfg: a.cfg}), {hoje: h, cfg: a.cfg, feitos: {}, pl: a.p}); if (r.mexeu) etapas.push({txt: f, cfg: r.cfg, p: agora(r.cfg, {}, h)}); }
   for (const e of etapas) e.t = trilhoDe(e.p);
   const alt = lim(innerHeight * .125, 70, 128) | 0, dorme = ms => new Promise(ok => setTimeout(ok, ms));
@@ -45,9 +45,9 @@ function exemplos(cfg, p) {
   const alvo = p.alvo, l = [], m = dt(hoje).getMonth(), meio = PROVAS.filter(q => q.kms.includes(21.0975) && q.data > mais(hoje, 55) && entre(q.data, alvo.data) > 35 && !cfg.provas.some(x => x.data === q.data)).sort((a, b) => Math.abs(entre(a.data, alvo.data) - 56) - Math.abs(entre(b.data, alvo.data) - 56))[0];
   if (alvo.km > 22 && meio && cfg.provas.length < 2) l.push(`Quero uma meia em ${MES[dt(meio.data).getMonth()]}`);
   l.push(`Viajo de 10 a 20 de ${MES[(m + 2) % 12]}`);
-  const d = cfg.dias.filter(x => x !== cfg.longo && x < 5); if (d.length && cfg.dias.length > 3) l.push(`Não consigo mais correr na ${DIAS[d[d.length - 1]]}`);
+  const d = p.corre.dias.filter(x => x !== p.corre.longo && x < 5); if (d.length && (cfg.auto || cfg.dias.length > 3)) l.push(`Não consigo mais correr na ${DIAS[d[d.length - 1]]}`);
   if (!cfg.marca) l.push('Fiz 10 km em 52 min');
-  if (cfg.longo === 6) l.push('Longão sempre no sábado');
+  if (p.corre.longo === 6) l.push('Longão sempre no sábado');
   l.push('Tô com dor no joelho', 'Tá muito puxado');
   return l;
 }
@@ -65,7 +65,7 @@ const caixaTempo = x => `<div class="pergunta"><p>${x.tipo === 'teste' ? 'Quanto
 function vHoje() {
   if (hoje > ultimaProva().data && dia > ultimaProva().data) return vChegou();
   const x = pl.dias[dia], f = E.feitos[dia], w = pl.semanas[dentro(dia)], fora = (E.cfg.fora || []).find(q => dia >= q.de && dia <= q.ate && !q.corre), q = dia === hoje ? semResposta() : null;
-  const data = maiuscula(`${DIAS[dsem(dia)]}, ${porExtenso(dia)}`), prox = Object.keys(pl.dias).filter(d => d > dia).sort()[0], topo = `<header class="campo hoje">${faixaSemana(semanaDe(dia))}<p class="quando"><span>${data}</span>${dia !== hoje ? '<button class="texto" data-a="agora">Voltar pra hoje</button>' : ''}${ENGR}</p>`;
+  const data = maiuscula(`${DIAS[dsem(dia)]}, ${dia === hoje ? porExtenso(dia) : curto(dia)}`), prox = Object.keys(pl.dias).filter(d => d > dia).sort()[0], topo = `<header class="campo hoje">${faixaSemana(semanaDe(dia))}<p class="quando"><span>${data}</span>${dia !== hoje ? '<button class="texto" data-a="agora">Voltar pra hoje</button>' : ''}${ENGR}</p>`;
   let cima, baixo = '';
   if (x && !x.foi && !x.perdeu && !furou(dia)) {
     const r = comAlvo(x, resumo(x)), passos = passosDe(x);
@@ -79,10 +79,13 @@ function vHoje() {
   } else {
     const h = dia < E.cfg.inicio ? 'Começa ' + quando(E.cfg.inicio) : x && furou(dia) ? 'Não deu' : fora && fora.motivo === 'viagem' ? 'Viagem' : f && faz(dia) ? 'Corrida extra' : 'Folga', px = prox && pl.dias[prox];
     cima = `<h1>${h}</h1><p class="sub">${fora && fora.ate > dia ? `Sem corrida até ${porExtenso(fora.ate)}.` : px ? `${maiuscula(prox === mais(dia, 1) ? (dia === hoje ? 'amanhã' : 'no dia seguinte') : DIAS[dsem(prox)])}: ${esc(titulo(px).replace(/^L/, 'l'))}` : ''}</p>`;
-    if (x?.foi) baixo += `<p>${esc(titulo(x))} passou pra ${DIAS[dsem(x.foi)]}, ${porExtenso(x.foi)}.</p>`;
+    const pediu = !x && dia >= hoje && folgaDe(dia), nunca = E.cfg.auto && dia >= hoje && (pediu || x && furou(dia)) && !E.cfg.nao.includes(dsem(dia)) && E.cfg.nao.length < 4 ? ` <button class="link" data-a="nunca">${maiuscula(oDia(dsem(dia)))} nunca dá</button>` : '';
+    if (pediu) baixo += `<p>Você avisou que não dá, e a semana se ajeitou.</p><p><button class="link" data-a="voltadia">Agora dá</button>${nunca && ` &nbsp; ${nunca}`}</p>`;
+    else if (x?.foi) baixo += `<p>${esc(titulo(x))} passou pra ${DIAS[dsem(x.foi)]}, ${porExtenso(x.foi)}.</p>`;
     else if (x?.perdeu) baixo += `<p>${esc(titulo(x))} não cabe mais nesta semana. Melhor deixar passar.</p>`;
     else if (x && furou(dia)) baixo += '<p>Corrida leve que fura não volta. O plano segue.</p>';
     else if (!fora) baixo += '<p>É na folga que o corpo melhora. Caminhar pode.</p>';
+    if (!pediu && nunca) baixo += `<p>${nunca}</p>`;
   }
   /* o que dá pra fazer com este dia */
   let faz1 = '';
@@ -90,7 +93,7 @@ function vHoje() {
     if (faz(dia)) faz1 = `<div><div class="feito"><strong>Feito</strong><button class="mm" data-a="km" data-n="-.5" aria-label="Menos meio km">−</button><output>${num(f.km)} km</output><button class="mm" data-a="km" data-n=".5" aria-label="Mais meio km">+</button></div>${f.rel ? `<p class="mudo">${esc(R.disp || 'Lido do relógio')}${f.seg ? `, ${relogioDe(f.seg)}` : ''}</p>` : '<button class="texto" data-a="limpa">Desmarcar</button>'}</div>`;
     else if (furou(dia)) faz1 = `<button class="texto" data-a="limpa">Desmarcar</button>`;
     else if (x) faz1 = dia === hoje && x.tipo !== 'prova' ? '<div class="tres"><button class="cheio" data-a="corri">Corri</button><button class="vazio" data-a="ajustar">Ajustar</button><button class="vazio" data-a="nao">Não deu</button></div>' : `<div class="dupla"><button class="cheio" data-a="corri">Corri</button><button class="vazio" data-a="nao">Não deu</button></div>`;
-  } else if (dia > hoje && x && !x.foi && !x.perdeu && x.tipo !== 'prova') faz1 = '<button class="vazio largo" data-a="ajustar">Ajustar este treino</button>';
+  } else if (dia > hoje && x && !x.foi && !x.perdeu && x.tipo !== 'prova') faz1 = '<div class="dupla igual"><button class="vazio" data-a="ajustar">Ajustar</button><button class="vazio" data-a="nao">Não vai dar</button></div>';
   const relog = dia === hoje ? (ligado() ? '' : `<li><button data-v="relogio"><span><b>Mandar os treinos pro relógio</b><small>Passo a passo, uma vez só</small></span>${SETA}</button></li>`) : '', casa = dia === hoje && podeInstalar() ? `<li><button data-a="instala"><span><b>Pôr na tela de início</b><small>${ios ? 'Abre como app, e o plano não se perde' : 'Abre como app, até sem internet'}</small></span>${SETA}</button></li>` : '';
   /* nada fica sem volta: a pausa que pega hoje e a última mudança do dia têm saída aqui mesmo */
   const parou = dia === hoje && dia >= E.cfg.inicio && (E.cfg.fora || []).find(q => hoje >= q.de && hoje <= q.ate), u = dia === hoje && E.ultima?.em === hoje && E.ultima.txt, corta = t => t.length > 60 ? t.slice(0, 58).trim() + '…' : t;
@@ -101,6 +104,8 @@ function vHoje() {
   const mais1 = linhasHoje();
   return topo + cima + cena() + `</header><section class="papel">${perg}${faz1}${comoFoi(dia)}${dia === hoje ? recadoH() : ''}${baixo}${jeitoHoje()}${mais1 || relog || casa ? `<ul class="linhas">${mais1}${casa}${relog}</ul>` : ''}</section>`;
 }
+/* a folga de um dia só, que a pessoa pediu */
+const folgaDe = d => (E.cfg.fora || []).find(f => f.de === d && f.ate === d && !f.corre), oDia = i => `${i > 4 ? 'o' : 'a'} ${DIAS[i]}`;
 function vChegou() {
   const p = pl.alvo, km = Object.values(E.feitos).reduce((a, f) => a + (f.km || 0), 0);
   return `<section class="campo abre"><p class="marca">${GLIFO}Linha 42</p><h1>${faz(p.data) ? 'Você chegou' : 'Fim da linha'}</h1><p class="lead">${esc(p.nome)}, ${porExtenso(p.data)}.${km ? ` Foram ${Math.round(km)} km anotados até aqui.` : ''} Descansa umas duas semanas antes de pensar na próxima.</p>${linhasDoFim(p)}<button class="cheio largo" style="margin-top:auto" data-v="quiz">Escolher a próxima prova</button></section>`;
@@ -108,15 +113,15 @@ function vChegou() {
 
 /* ---------- caminho ---------- */
 function vCaminho() {
-  const a = pl.alvo, falta = entre(hoje, a.data), n = Math.ceil(falta / 7), i = semSel >= 0 ? semSel : Math.max(0, dentro(hoje)), t = falta < 0 ? 'Chegou' : falta === 0 ? 'É hoje' : falta < 14 ? `${falta} ${falta === 1 ? 'dia' : 'dias'} até ${esc(ate(a))}` : `${n} semanas até ${esc(ate(a))}`;
+  const a = pl.alvo, falta = entre(hoje, a.data), n = Math.ceil(falta / 7), i = semSel >= 0 ? semSel : Math.max(0, dentro(hoje)), t = falta < 0 ? 'Chegou' : falta === 0 ? 'É hoje' : `${falta < 14 ? `${falta} ${falta === 1 ? 'dia' : 'dias'}` : `${n} semanas`}<br>até ${esc(ate(a))}`;
   const troca = (pl.nivel === 'nao' || pl.doZero) && a.km > 30 && falta > 30 ? `<button class="texto" data-a="meia">Ver com a meia no lugar</button>` : '';
-  return `<header class="campo caminho">${ENGR}<h1>${t}</h1><p class="prazo">${esc(falta > 21 ? prazo(pl) : falta > 1 ? 'Agora é descansar. O volume cai até a prova, e a perna volta.' : falta === 1 ? 'Separa a roupa, come o de sempre e dorme cedo.' : falta === 0 ? 'Tudo que dava pra fazer já está feito.' : 'O que vem agora é recuperação.')}</p>${troca}<div class="trilho" id="linha" aria-hidden="true"></div></header><section class="papel">${novinho ? `<button class="cheio largo" data-a="primeiro">Ver o primeiro treino</button>${E.cfg.auto ? `<p class="escolhi">Escolhi ${lista(E.cfg.dias.map(d => DIAS[d]))}, com o longão ${noDia(E.cfg.longo)}. <button class="link" data-a="qmuda" data-x="dias">Mudar os dias</button></p>` : ''}` : ''}<div id="sem">${semanaTxt(i)}</div>
-  <h2>Provas no caminho</h2><ul class="linhas">${pl.provas.map(p => `<li><button data-a="prova" data-id="${esc(p.id)}"><i class="bola a"></i><span><b>${esc(p.nome)}</b><small>${porExtenso(p.data)} de ${p.data.slice(0, 4)}${p.id === a.id ? '' : modoDa(p, a) === 'treino' ? ', como treino' : ''}${alvoGuardado(p) && pl.r ? `, alvo ${tempoP(alvoP(p))}` : ''}</small></span>${SETA}</button></li>`).join('')}<li><button data-a="mudar" data-t="${esc(exemplos(E.cfg, pl).find(x => /^Quero uma/.test(x)) || '')}"><i class="bola"></i><span><b>Pôr outra prova</b></span></button></li></ul>
-  ${ritmosTxt()}${secaoForca()}<h2>Os treinos</h2><ul class="linhas"><li><button data-a="abrelivro"><span><b>Todos os treinos</b><small>Os clássicos, já no seu tamanho</small></span>${SETA}</button></li><li><button data-a="abreciencia"><span><b>Por que o plano é assim</b><small>O estudo por trás de cada regra</small></span>${SETA}</button></li></ul></section>`;
+  return `<header class="campo caminho">${ENGR}<h1>${t}</h1><p class="prazo">${esc(falta > 21 ? prazo(pl) : falta > 1 ? 'Agora é descansar. O volume cai até a prova, e a perna volta.' : falta === 1 ? 'Separa a roupa, come o de sempre e dorme cedo.' : falta === 0 ? 'Tudo que dava pra fazer já está feito.' : 'O que vem agora é recuperação.')}</p>${troca}<div class="trilho" id="linha" aria-hidden="true"></div></header><section class="papel">${novinho ? '<button class="cheio largo" data-a="primeiro">Ver o primeiro treino</button>' : ''}<div id="sem">${semanaTxt(i)}</div>${falta > 14 ? `<p class="escolhi">${correTxt(pl)} <button class="link" data-a="qmuda" data-x="nao">Tem dia que não dá?</button></p>` : ''}
+  <h2>Provas no caminho</h2><ul class="linhas">${pl.provas.map(p => `<li><button data-a="prova" data-id="${esc(p.id)}"><i class="bola a"></i><span><b>${esc(p.nome)}</b><small>${porExtenso(p.data)} de ${p.data.slice(0, 4)}${p.id === a.id ? '' : modoDa(p, a) === 'treino' ? ', como treino' : ''}${alvoGuardado(p) && pl.r ? `, alvo ${tempoP(alvoP(p))}` : ''}</small></span>${SETA}</button></li>`).join('')}${falta > 27 ? '<li><button data-a="qmuda" data-x="outra"><i class="bola"></i><span><b>Pôr uma prova no caminho</b></span></button></li>' : ''}</ul>
+  ${pl.r ? ritmosTxt() : ''}<h2>Pra correr melhor</h2><ul class="linhas">${pl.r ? '' : ritmosTxt()}${secaoForca()}<li><button data-a="abrelivro"><span><b>Todos os treinos</b><small>Os clássicos, já no seu tamanho</small></span>${SETA}</button></li><li><button data-a="abreciencia"><span><b>Por que o plano é assim</b><small>O estudo por trás de cada regra</small></span>${SETA}</button></li></ul></section>`;
 }
 /* os ritmos, e o que eles valem hoje em cada distância */
 function ritmosTxt() {
-  const r = pl.r; if (!r) { const t = Object.values(pl.dias).find(x => x.tipo === 'teste' && x.data >= hoje); return `<h2>Seus ritmos</h2><p>${t ? `Saem do teste de 5 km, dia ${porExtenso(t.data)}.` : 'Saem de um tempo seu.'} Se já tem um tempo recente, me conta.</p><button class="texto" data-a="mudar" data-t="Fiz 10 km em ">Contar um tempo</button>`; }
+  const r = pl.r; if (!r) { const t = Object.values(pl.dias).find(x => x.tipo === 'teste' && x.data >= hoje); return `<li><button data-a="qmuda" data-x="tempo"><span><b>Seus ritmos</b><small>${t ? `Saem do teste de 5 km, em ${porExtenso(t.data)}, ou de um tempo seu` : 'Saem de um tempo recente seu'}</small></span>${SETA}</button></li>`; }
   const l = [['Leve', `${pace(r.leve[0])} a ${pace(r.leve[1])}`], ['Firme', pace(r.limiar)], ['Tiro', pace(r.tiro)], ['Maratona', pace(r.p42)]], p = [['5 km', r.t5], ['10 km', r.t10], ['21 km', r.t21], ['42 km', r.t42]];
   return `<h2>Seus ritmos</h2><dl class="pares">${l.map(([a, b]) => `<div><dt>${a}</dt><dd>${b}</dd></div>`).join('')}</dl><p class="mudo">Minutos por km, a partir de ${nomeKm(E.cfg.marca.km).replace('maratona', '42 km').replace('meia', '21 km')} em ${tempoC(E.cfg.marca.seg)}.</p><h2>Se a prova fosse hoje</h2><dl class="pares">${p.map(([a, b]) => `<div><dt>${a}</dt><dd>${relogioDe(b)}</dd></div>`).join('')}</dl>`;
 }
@@ -142,7 +147,7 @@ const linhaCfg = (a, t, v = '') => `<li><button ${a}><span><b>${t}</b>${v ? `<sm
 function vConfig() {
   const c = E.cfg, a = pl.alvo, g = c.gosto || {}, jeito = [c.ajuste > 0 && 'mais volume', c.ajuste < 0 && 'menos volume', g.fortes != null && ['sem treino forte', 'um treino forte por semana', 'dois treinos fortes por semana'][g.fortes], g.tipo && `mais ${g.tipo}`, g.teto && `longão até ${g.teto} km`, g.medida && 'em minutos'].filter(Boolean);
   return topoSimples('Configurações') + `<section class="papel cfg">
-  <h2>Seu plano</h2><ul class="linhas grupo">${linhaCfg('data-a="qmuda" data-x="prova"', 'Prova', `${esc(a.nome)}, ${porExtenso(a.data)}`)}${linhaCfg('data-a="qmuda" data-x="dias"', 'Dias de corrida', `${diasTxt(c.dias)}, longão ${noDia(c.longo)}`)}${linhaCfg('data-a="qmuda" data-x="tempo"', 'Tempo recente', c.marca ? tempoTxt(c.marca) : 'Nenhum ainda')}${linhaCfg('data-a="qmuda" data-x="vol"', 'Quanto você corre', `Começou com ${c.vol ? `${num(c.vol)} km por semana` : 'caminhada e corrida'}`)}${linhaCfg('data-a="abrejeito"', 'Do seu jeito', jeito.length ? maiuscula(lista(jeito)) : 'Volume, treino forte e longão')}</ul>
+  <h2>Seu plano</h2><ul class="linhas grupo">${linhaCfg('data-a="qmuda" data-x="prova"', 'Prova', `${esc(a.nome)}, ${porExtenso(a.data)}`)}${linhaCfg('data-a="qmuda" data-x="nao"', 'Dias de corrida', c.auto ? `${diasTxt(pl.corre.dias)}, ${c.nao.length ? `sem ${lista(c.nao.map(d => DIAS[d]))}` : 'por conta do plano'}` : `${diasTxt(c.dias)}, longão ${noDia(c.longo)}`)}${linhaCfg('data-a="qmuda" data-x="tempo"', 'Tempo recente', c.marca ? tempoTxt(c.marca) : 'Nenhum ainda')}${linhaCfg('data-a="qmuda" data-x="vol"', 'Quanto você corre', `Começou com ${c.vol ? `${num(c.vol)} km por semana` : 'caminhada e corrida'}`)}${linhaCfg('data-a="abrejeito"', 'Do seu jeito', jeito.length ? maiuscula(lista(jeito)) : 'Volume, treino forte e longão')}</ul>
   <h2>App</h2><ul class="linhas grupo">${linhaCfg('data-v="relogio"', 'Relógio', ligado() ? (R.erro ? 'Parado' : 'Ligado') : 'Desligado')}${linhaCfg('data-a="treinador"', 'Treinador de IA', 'O que ele lembra de você e o limite de uso')}${podeInstalar() ? linhaCfg('data-a="instala"', 'Pôr na tela de início', 'Abre como app') : ''}</ul>
   <h2>Sobre</h2><ul class="linhas grupo">${linhaCfg('data-a="abreciencia"', 'Por que o plano é assim')}${linhaCfg('data-a="comofoi"', 'Como o app foi feito')}</ul>
   <ul class="linhas grupo"><li><button class="perigo" data-a="apaga"><b>Apagar tudo</b></button></li></ul></section>`;

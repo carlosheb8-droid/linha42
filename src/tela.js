@@ -27,7 +27,7 @@ function limpaCfg(c) {
   const provas = c.provas.filter(p => p && ehData(p.data) && p.data >= c.inicio && +p.km >= 1 && +p.km <= 100).slice(0, 12).map((p, i) => ({id: `p${i}-${p.data}`, nome: String(p.nome || 'Prova').slice(0, 60), data: p.data, km: +p.km, ...(p.alvo && {alvo: true}), ...((p.modo === 'treino' || p.modo === 'valendo') && {modo: p.modo})}));
   if (dias.length < 3 || dias.length > 6 || !provas.length || provas.some(p => entre(c.inicio, p.data) > 800)) return null;
   const o = {inicio: c.inicio, dias, longo: dias.includes(c.longo) ? c.longo : dias[dias.length - 1], vol: nr(c.vol, 0, 160, 0), maior: nr(c.maior, 0, 60, 0), marca: null, provas, fora: [], trocas: [], extra: {}, ajuste: Math.round(nr(c.ajuste, -2, 2, 0))};
-  if (c.auto === true) o.auto = true;
+  if (c.auto === true) { o.auto = true; o.nao = [...new Set((Array.isArray(c.nao) ? c.nao : []).filter(d => Number.isInteger(d) && d >= 0 && d < 7))].sort(); if (o.nao.length > 4) o.nao = []; if (Number.isInteger(c.quer) && c.quer >= 0 && c.quer < 7 && !o.nao.includes(c.quer)) o.quer = c.quer; }
   if (c.marca && +c.marca.km >= 1.5 && +c.marca.seg > 200) o.marca = {km: nr(c.marca.km, 1.5, 100, 5), seg: nr(c.marca.seg, 200, 60000, 1800), ...(ehData(c.marca.em) && {em: c.marca.em})};
   for (const f of Array.isArray(c.fora) ? c.fora.slice(0, 60) : []) if (f && ehData(f.de) && ehData(f.ate) && f.de <= f.ate) o.fora.push({de: f.de, ate: f.ate, motivo: String(f.motivo || 'folga').slice(0, 12), ...(f.corre && {corre: true})});
   for (const t of Array.isArray(c.trocas) ? c.trocas.slice(0, 200) : []) if (Array.isArray(t) && ehData(t[0]) && ehData(t[1])) o.trocas.push([t[0], t[1]]);
@@ -47,7 +47,8 @@ function limpaAjuste(a) {
 }
 function limpaFeitos(f) { const o = {}; for (const d in f || {}) if (ehData(d) && f[d]) o[d] = f[d].nao ? {nao: true} : {km: nr(f[d].km, 0, 120, 0), ...(+f[d].seg && {seg: +f[d].seg}), ...(f[d].rel && {rel: true}), ...(+f[d].m >= 0 && {m: nr(f[d].m, 0, 400, 0)}), ...(/^(facil|medida|sofrido)$/.test(f[d].sente) && {sente: f[d].sente}), ...(typeof f[d].nota === 'string' && f[d].nota.trim() && {nota: f[d].nota.trim().slice(0, 140)})}; return o; }
 const limpaLinha = l => l && typeof l.q === 'string' && l.q.length < 40 && Math.abs(+l.fim) < 3000 && Math.abs(+l.de) < 3000 && +l.de < +l.fim ? {q: l.q, fim: +l.fim, de: +l.de} : null;
-const calcula = () => { pl = roda(E, hoje); assenta(); };
+/* plano guardado por uma versão antiga do app ainda não tem a lista de dias que não dá */
+const calcula = () => { if (E.cfg.auto) E.cfg.nao ??= []; pl = roda(E, hoje); assenta(); };
 
 /* ---------- como cada treino se lê ---------- */
 const SINTO = {leve: 'dá pra conversar', limiar: 'firme, só frases curtas', tiro: 'forte, duas ou três palavras', p5: 'forte', p10: 'forte e controlado', p21: 'firme', p42: 'um pouco mais firme que o leve'};
@@ -124,7 +125,7 @@ function desenha(el, A, B, t, {sel = -1, ja = -1, alt = 116, antes, escala = ant
   el.querySelector('svg')?.remove();
   el.insertAdjacentHTML('afterbegin', `<svg width="${W + FOLGA}" height="${alt + 20}" aria-hidden="true">${bar}${sombra}<path class="t" d="M-60 ${base + 4}H${f(W - p / 2)}"/>${bolas}</svg>`);
 }
-const nomeRot = p => p.nome.replace(/^Maratona de Buenos Aires$/, 'Buenos Aires').replace(/ Internacional/, '').replace(/^ASICS /, '').replace('São Paulo', 'SP').replace(/^(\d+) km da Meia de /, '$1 km de ').slice(0, 26);
+const nomeRot = p => { const q = naLista(p); return q ? curtaP(q) : p.nome.replace(/ de \d+ de \S+$/, '').slice(0, 24); };
 /* nomes das estações: a última primeiro, e quem não cabe desce uma linha */
 function rotulos(el, T, {ja = -1, alt = 116} = {}) {
   $$('.rot,.perna', el).forEach(x => x.remove());

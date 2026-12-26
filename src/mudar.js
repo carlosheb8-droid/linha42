@@ -22,7 +22,8 @@ const espaco = (p, alvo) => entre(p.data, alvo.data) / 7;
 const melhorNota = (p, alvo) => { const s = espaco(p, alvo); return s < 0 ? 40 : Math.abs(Math.min(s, 12) - (alvo.km > 30 ? 8 : 5)) + (p.real ? 0 : 1.5); };
 function melhorProva(ops, alvo) { const bom = p => p.nota ?? melhorNota(p, alvo); return ops.reduce((m, p, i) => bom(p) < bom(ops[m]) ? i : m, 0); }
 const notaDaProva = (p, alvo) => { const s = Math.round(espaco(p, alvo)); return s < 0 ? 'depois da prova principal' : s === 0 ? 'na mesma semana' : `${s} ${s === 1 ? 'semana' : 'semanas'} antes`; };
-function acertaLongo(c) { delete c.auto; c.dias = [...new Set(c.dias)].sort((a, b) => a - b); if (!c.dias.includes(c.longo)) c.longo = c.dias.includes(6) ? 6 : c.dias.includes(5) ? 5 : c.dias[c.dias.length - 1]; }
+/* a pessoa ditou os dias: daqui pra frente são esses */
+function acertaLongo(c) { delete c.auto; delete c.nao; delete c.quer; c.dias = [...new Set(c.dias)].sort((a, b) => a - b); if (!c.dias.includes(c.longo)) c.longo = c.dias.includes(6) ? 6 : c.dias.includes(5) ? 5 : c.dias[c.dias.length - 1]; }
 const semDoLongo = (pl, d) => pl.semanas.find(w => d >= w.seg && d <= w.dom)?.ses.find(x => x.tipo === 'longo');
 const soOuToda = (o, val) => ({campo: 'sempre', txt: '', ops: [[false, `Só ${DIAC[o.dia]}, ${curto(o.l[0])}`], [true, `${o.dia > 4 ? 'Todo' : 'Toda'} ${DIAS[o.dia]}`]], val});
 const PARA = {dor: 7, febre: 5, exausto: 1, alarme: 7};
@@ -30,7 +31,7 @@ const ehAlvo = (s, alvo) => !s || (!s.km || Math.abs(s.km - alvo.km) < .6) && (!
 /* esc: o que a pessoa escolheu na tela quando a frase deixou algo em aberto */
 function aplica(ordens, cx, esc = {}) {
   const {hoje, cfg, pl} = cx, c = copia(cfg), f = copia(cx.feitos || {}), r = {cfg: c, feitos: f, falas: [], opcoes: null, perguntas: [], pergs: [], sugere: [], mexeu: false, ja: true};
-  c.fora ??= []; c.trocas ??= []; c.extra ??= {}; c.ajustes ??= {};
+  c.fora ??= []; c.trocas ??= []; c.extra ??= {}; c.ajustes ??= {}; if (c.auto) c.nao ??= [];
   /* o que muda só um dia vale na hora. o que mexe no plano inteiro mostra antes e pede o sim */
   const mexe = na => { r.mexeu = true; if (!na) r.ja = false; };
   ordens = ordens.flatMap(o => { if (o.t !== 'troca') return [o]; const alvo = alvoDe(c), sai = !ehAlvo(o.sai, alvo) && c.provas.find(p => !p.alvo && ehAlvo(o.sai, p)), {sai: _, ...p} = o; return [...(sai ? [{t: 'tira', km: sai.km, l: [sai.data], quieto: true}] : []), {...p, t: 'prova', troca: !sai}]; });
@@ -74,7 +75,17 @@ function aplica(ordens, cx, esc = {}) {
       if (!p) { r.falas.push('Não achei essa prova no seu caminho.'); continue; }
       if (c.provas.length === 1) { r.falas.push(`${p.nome} é a prova do plano. Qual entra no lugar?`); r.sugere.push(...PROVAS.filter(q => q.data > mais(hoje, 60) && q.data !== p.data && q.kms.some(k => k > 20)).slice(-4).map(q => `Quero a ${q.nome} no lugar`.replace('Quero a 21K', 'Quero a meia'))); continue; }
       c.provas = c.provas.filter(q => q.id !== p.id); if (p.alvo) c.provas.sort((a, b) => a.data < b.data ? -1 : 1)[c.provas.length - 1].alvo = true; mexe();
-    } else if (o.t === 'comDia' && !(esc.sempre ?? o.sempre ?? true)) { r.perguntas.push(soOuToda({dia: o.l[0], l: [o.d]}, false)); c.extra[o.d] = 5; mexe(); }
+    } else if (o.t === 'autoDias') { if (c.auto && !c.nao.length) { r.falas.push('Já é o plano que escolhe.'); continue; } c.auto = true; c.nao = []; delete c.quer; r.falas.push('Deixa comigo. Se tiver dia que não dá, é só falar.'); mexe(); }
+    /* com os dias por conta do plano, a pessoa só diz o que dá e o que não dá. ele refaz a semana em volta */
+    else if (c.auto && (o.t === 'semDia' || o.t === 'folga' && o.dia != null && (esc.sempre ?? o.sempre) || o.t === 'dias' && o.pode && o.l.length > 2)) {
+      if (o.t === 'folga') r.perguntas.push(soOuToda(o, true));
+      const l = o.t === 'folga' ? [o.dia] : o.t === 'dias' ? SETE.filter(d => !o.l.includes(d)) : o.l, usa = [...pl.corre.dias, ...pl.corre.entra.flatMap(e => e.dias)]; let nao = [...new Set(o.t === 'dias' ? l : [...c.nao, ...l])].sort();
+      if (nao.join() === c.nao.join()) { r.falas.push(o.t === 'dias' ? 'O plano já usa esses.' : 'Nesse dia já não tinha corrida.'); continue; }
+      if (nao.length > 4) { const volta = nao.filter(d => !l.includes(d)), ops = volta.length ? volta : nao; if (esc.outro >= 0) nao = nao.filter(d => d !== esc.outro); r.perguntas.push({campo: 'outro', txt: 'Que outro dia dá?', ops: ops.map(x => [x, DIAS[x][0].toUpperCase() + DIAS[x].slice(1)]), val: esc.outro ?? null}); if (nao.length > 4) { r.falas.push('O plano precisa de pelo menos três dias por semana.'); continue; } }
+      if (o.t !== 'dias' && !l.some(d => usa.includes(d))) r.falas.push('Nesse dia já não tinha corrida. Anotei pra nem entrar depois.');
+      c.nao = nao; if (nao.includes(c.quer)) delete c.quer; mexe();
+    } else if (c.auto && o.t === 'comDia' && (esc.sempre ?? o.sempre ?? true) && o.l.every(d => c.nao.includes(d))) { if (o.d) r.perguntas.push(soOuToda({dia: o.l[0], l: [o.d]}, true)); c.nao = c.nao.filter(d => !o.l.includes(d)); r.falas.push('Boa. O plano volta a contar com esse dia.'); mexe(); }
+    else if (o.t === 'comDia' && !(esc.sempre ?? o.sempre ?? true)) { r.perguntas.push(soOuToda({dia: o.l[0], l: [o.d]}, false)); c.extra[o.d] = 5; mexe(); }
     else if (o.t === 'dias' || o.t === 'semDia' || o.t === 'comDia' || o.t === 'folga' && o.dia != null && (esc.sempre ?? o.sempre)) {
       if (o.t === 'folga') { r.perguntas.push(soOuToda(o, true)); o.t = 'semDia'; o.l = [o.dia]; }
       if (o.t === 'comDia' && o.d) r.perguntas.push(soOuToda({dia: o.l[0], l: [o.d]}, true));
@@ -88,6 +99,7 @@ function aplica(ordens, cx, esc = {}) {
       acertaLongo(c); mexe();
     } else if (o.t === 'nDias') {
       if (o.pediu !== o.n) r.falas.push(o.pediu > 6 ? 'Um dia de folga por semana fica. Deixei seis.' : 'Com dois dias não dá pra preparar essa prova. Deixei três.');
+      if (c.auto) { const g = diasPra(podeEm(c), c.quer); if (o.n > podeEm(c).length) { r.falas.push(`Você disse que não dá ${lista(c.nao.map(d => `${d > 4 ? 'no' : 'na'} ${DIAS[d]}`))}. Pra correr ${o.n} vezes, um deles tem que voltar.`); continue; } c.dias = [...g[Math.min(o.n, podeEm(c).length)]]; c.longo = g.longo; acertaLongo(c); mexe(); continue; }
       const d = (a, b) => { const x = Math.abs(a - b); return Math.min(x, 7 - x); };
       while (c.dias.length > o.n) { const l = c.dias.filter(x => x !== c.longo).sort((a, b) => d(a, c.longo) - d(b, c.longo) || b - a); c.dias = c.dias.filter(x => x !== l[0]); }
       while (c.dias.length < o.n) { const l = [0, 1, 2, 3, 4, 5, 6].filter(x => !c.dias.includes(x)).sort((a, b) => Math.min(...c.dias.map(x => d(b, x))) - Math.min(...c.dias.map(x => d(a, x))) || d(b, c.longo) - d(a, c.longo)); c.dias.push(l[0]); }
@@ -96,15 +108,15 @@ function aplica(ordens, cx, esc = {}) {
       if (o.sempre === undefined || esc.sempre != null) r.perguntas.push(soOuToda({dia: o.d, l: [o.para]}, false));
       const de = semDoLongo(pl, o.para)?.data; if (!de || de < hoje) { r.falas.push('Nessa semana não tem longão pra mudar.'); continue; } if (de === o.para) { r.falas.push('O longão já é nesse dia.'); continue; }
       if (pl.dias[o.para]?.tipo === 'prova') { r.falas.push('Prova não muda de dia.'); continue; } c.trocas.push([de, o.para]); mexe();
-    } else if (o.t === 'longo') { if (o.para && (o.sempre === undefined || esc.sempre != null)) r.perguntas.push(soOuToda({dia: o.d, l: [o.para]}, true)); if (!c.dias.includes(o.d)) { c.dias = [...c.dias.filter(x => x !== c.longo || c.dias.length > 5), o.d]; if (c.dias.length < cfg.dias.length) c.dias.push([1, 3, 2, 4, 0].find(x => !c.dias.includes(x))); } c.longo = o.d; acertaLongo(c); mexe(); }
+    } else if (o.t === 'longo') { if (o.para && (o.sempre === undefined || esc.sempre != null)) r.perguntas.push(soOuToda({dia: o.d, l: [o.para]}, true)); if (c.auto) { if (pl.corre.longo === o.d) { r.falas.push('O longão já é nesse dia.'); continue; } c.quer = o.d; c.nao = c.nao.filter(d => d !== o.d); mexe(); continue; } if (!c.dias.includes(o.d)) { c.dias = [...c.dias.filter(x => x !== c.longo || c.dias.length > 5), o.d]; if (c.dias.length < cfg.dias.length) c.dias.push([1, 3, 2, 4, 0].find(x => !c.dias.includes(x))); } c.longo = o.d; acertaLongo(c); mexe(); }
     else if (o.t === 'folga') {
       if (o.dia != null) r.perguntas.push(soOuToda(o, false));
       if (!o.l.some(d => pl.dias[d])) { r.falas.push(o.l.length > 1 ? 'Nesses dias já não tinha treino.' : o.l[0] === hoje ? 'Hoje já era folga.' : `${porExtenso(o.l[0])} já era folga.`); if (!r.perguntas.length) continue; }
-      else for (const d of o.l) { if (d === hoje) { f[d] = {nao: true}; r.furo = [d]; } else c.fora.push({de: d, ate: d, motivo: 'folga'}); }
+      else for (const d of o.l) { if (d === hoje) { f[d] = {nao: true}; r.furo = [d]; } else { c.fora.push({de: d, ate: d, motivo: 'folga'}); delete c.extra[d]; c.trocas = c.trocas.filter(t => !t.includes(d)); } }
       mexe(o.l.length === 1 && o.l[0] === hoje);
     } else if (o.t === 'viagem') {
       const corre = o.corre ?? (o.viagem ? esc.corre : false) ?? false; if (o.corre === undefined && o.viagem) r.perguntas.push({campo: 'corre', txt: 'Dá pra correr lá?', ops: [[false, 'Não'], [true, 'Sim, leve']], val: corre});
-      c.fora.push({de: o.de, ate: o.ate, motivo: o.viagem ? 'viagem' : 'pausa', ...(corre && {corre: true})}); if (corre && o.onde) { c.ajustes = {...c.ajustes}; for (let d = o.de; d <= o.ate; d = mais(d, 1)) if (pl.dias[d] && c.dias.includes(dsem(d))) c.ajustes[d] = {...c.ajustes[d], onde: o.onde}; } mexe();
+      c.fora.push({de: o.de, ate: o.ate, motivo: o.viagem ? 'viagem' : 'pausa', ...(corre && {corre: true})}); if (corre && o.onde) { c.ajustes = {...c.ajustes}; for (let d = o.de; d <= o.ate; d = mais(d, 1)) if (pl.dias[d] && (c.auto || c.dias.includes(dsem(d)))) c.ajustes[d] = {...c.ajustes[d], onde: o.onde}; } mexe();
     } else if (o.t === 'voltei') { const y = mais(hoje, -1), antes = c.fora.length; c.fora = c.fora.filter(x => x.de < hoje).map(x => x.ate >= hoje ? {...x, ate: y} : x); const mudou = antes !== c.fora.length || cfg.fora?.some(x => x.de < hoje && x.ate >= hoje); r.falas.push(mudou ? 'Boa. O plano retoma daqui, por baixo.' : 'Boa. Não tinha pausa marcada, então segue igual.'); if (mudou) mexe(); }
     else if (o.t === 'mal') {
       if (o.q === 'dorzinha') { r.falas.push('Dor que não muda a passada dá pra levar: cinco dias só de leve. Se piorar correndo, para.'); c.fora.push({de: hoje, ate: mais(hoje, 4), motivo: 'pausa', corre: true}); mexe(); continue; }

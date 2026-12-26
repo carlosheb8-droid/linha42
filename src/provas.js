@@ -16,4 +16,7 @@ const PROVAS = [
   ['2027-09-19', 'Maratona de Buenos Aires', 'Buenos Aires', [42.195], 'https://www.maratondebuenosaires.com']
 ].map(([data, nome, cidade, kms, site]) => ({data, nome, cidade, kms, site}));
 const nomeDaProva = (p, km) => p.kms.length > 1 && !/^(Meia|21K)/.test(p.nome) ? `${p.nome}, ${km > 42 ? '42 km' : km > 21 ? '21 km' : `${km} km`}` : km < 21 && /^Meia/.test(p.nome) ? `${km} km da ${p.nome}` : p.nome;
-if (typeof module !== 'undefined') module.exports = {PROVAS, nomeDaProva};
+/* o nome curto, que cabe numa estação, e a prova do plano que está nesta lista (a que a pessoa inventou não está) */
+const CIDADE_C = {'Rio de Janeiro': 'Rio', 'Florianópolis': 'Floripa'}, curtaP = p => /Golden Run/.test(p.nome) ? `Golden Run ${p.cidade === 'São Paulo' ? 'SP' : 'Rio'}` : p.nome === 'SP City' ? p.nome : CIDADE_C[p.cidade] || p.cidade;
+const naLista = p => PROVAS.find(q => q.data === p.data && q.kms.some(k => Math.abs(k - p.km) < .6) && (p.nome === nomeDaProva(q, p.km) || p.nome.includes(q.nome) || q.nome.includes(p.nome)));
+if (typeof module !== 'undefined') module.exports = {PROVAS, nomeDaProva, curtaP, naLista};

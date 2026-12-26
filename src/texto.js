@@ -219,13 +219,14 @@ function ordem(c, cx) {
     if (para) return {t: 'longo', d: dsem(para), para, sempre: toda || tem(/\bsempre|\bprefiro|\bagora\b|\blongao (?:sempre )?(?:no|na|de|aos?|so n[oa]) (?!proxim)/) ? !umaVez : umaVez ? false : undefined};
   }
   /* que dias dá pra correr */
+  if (tem(/\b(?:plano|app|voce|treinador)(?: que| e que)? (?:escolh\w+|decid\w+|defin\w+)(?: por mim)?(?: os| meus| quais| que| nos)? (?:meus )?dias\b|\bdias (?:no )?automatic\w*/)) return {t: 'autoDias'};
   if (so && /\bso (?:n[oa] |aos? )?fimdesemana\b|\bfimdesemana so\b/.test(c) && !nao) return {t: 'dias', l: [5, 6]};
   if (tem(/\b(?:todo dia|todos os dias|diariamente)\b/) && !nao) return {t: 'nDias', n: 6, pediu: 7};
   if ((m = /\b([2-7]) ?(?:dias|vezes|treinos|x|corridas)\b(?! (?:de (?:viagem|ferias|folga)|fora|parad[oa]|sem))/.exec(c)) && !PARADO.test(c.replace(/\bfora\b|\bnao\b/g, '')) && !q.faixa && (tem(/\bsemana\b|\bvezes\b|\bcorrer\b|\bcorro\b|\btreinar\b|\btreino\b|\bquero\b|\bconsigo\b|\bposso\b|\bda pra\b/))) return {t: 'nDias', n: lim(+m[1], 3, 6), pediu: +m[1]};
   if (tem(/\bmais (?:um|1) dia\b|\b(?:um|1) dia a mais\b/) && !ds.length) return {t: 'nDias', n: Math.min(6, cfg.dias.length + 1), pediu: cfg.dias.length + 1};
   if (tem(/\bmenos (?:um|1) dia\b|\b(?:um|1) dia a menos\b/) && !ds.length) return {t: 'nDias', n: Math.max(3, cfg.dias.length - 1), pediu: cfg.dias.length - 1};
   const OCUPA = /\b(jogo|bola|volei|natacao|pilates|yoga|ioga|crossfit|luta|jiu|plantao|reuniao|compromisso|aula|curso|faculdade|futebol|pelada|musculacao|academia|trabalho ate|ingles|terapia|fisio)\b/, quer = tem(/\b(consigo|posso|da pra|da|vou|corro|correr|quero|treino|treinar|dias|livre|adicionar|coloca|bota|encaix\w*|libera)\b/), datado = tem(/\b(essasemana|semanaquevem|ess[ea]|dia \d|\d\/\d|que vem|sabado agora|domingo agora)\b/);
-  if (ds.length > 1 && !nao && !V_MOVE.test(c.replace(/\bpor\b|\bfazer\b|\bbota\b|\bcoloca\b/g, '')) && !V_VIAJA.test(c) && !OCUPA.test(c) && (so || quer || ds.length > 2)) return {t: 'dias', l: ds};
+  if (ds.length > 1 && !nao && !V_MOVE.test(c.replace(/\bpor\b|\bfazer\b|\bbota\b|\bcoloca\b/g, '')) && !V_VIAJA.test(c) && !OCUPA.test(c) && (so || quer || ds.length > 2)) return {t: 'dias', l: ds, ...(tem(/\b(?:consigo|posso|da pra|da|livre|tenho)\b/) && !tem(/\bquero\b/) && {pode: true})};
   if (ds.length && OCUPA.test(c) && !datado && (toda || tem(/\be dia de\b|\btenho\b/) && toda || tem(/\be dia de\b/))) return {t: 'semDia', l: ds};
   if (ds.length > 1 && nao && toda && (m = /\bnao\b.*\bso (.+)/.exec(c))) { const fica = diasDaSemana(m[1]), sai = ds.filter(d => !fica.includes(d)); if (sai.length && fica.length) return {t: 'semDia', l: sai}; }
   if (ds.length && (toda && (nao || OCUPA.test(c)) || ds.length > 1 && nao && !datado && !(ds.length === 2 && tem(/\bamanha\b/)))) return {t: 'semDia', l: ds};

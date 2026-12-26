@@ -8,7 +8,7 @@ function pinta() {
   for (const b of $$('#barra [data-v]')) b.dataset.v === vista ? b.setAttribute('aria-current', 'page') : b.removeAttribute('aria-current');
   if (vista === 'abre') demo();
   if (vista === 'hoje' && dia === hoje) pedeRecado();
-  if (vista === 'quiz') mexeLinhaQ();
+  if (vista === 'quiz') Q.passo && Q.prova ? mexeLinhaQ() : marcaVia();
   if (vista === 'caminho') {
     const el = $('#linha'), T = trilhoDe(pl), o = optLinha();
     if (novinho && !cresceu) { cresceu = true; anima(el, vazio(T), T, o, 1400); } else if (veioDe) { const A = veioDe; veioDe = null; anima(el, A, T, {...o, antes: A}, 900); } else mostraLinha(el, T, o);
@@ -23,11 +23,11 @@ function vai(v, volta) {
   if (v !== 'quiz') Q = null; else Q ??= novoQ();
   if (!SUB.test(v)) pilha = []; else if (!volta && v !== vista) { pilha.push({v: vista, y: scrollY, dia, sem: semSel}); history.pushState(null, '', location.href); }
   if (v === 'hoje') { dia = hoje; novinho = false; } if (v !== 'viagem') todas = false; if (v === 'caminho' && vista !== 'caminho') semSel = -1;
-  vista = v; vaiNoLink(); pinta(); scrollTo(0, 0);
+  vista = v; vaiNoLink(); pinta(); scrollTo(0, 0); if (v === 'quiz') marcaVia(true);
 }
 /* quem põe na tela de início no meio do passo a passo volta no mesmo lugar */
 function vaiNoLink() { if (!E.cfg) return; if (vista === 'relogio' && ios && !instalado) history.replaceState(null, '', '#c=' + paraLink(noLink()) + '&ir=' + (R.marca || 'relogio')); else if (/&ir=/.test(location.hash)) salva(); }
-addEventListener('popstate', () => { if (!SUB.test(vista)) return; if (E.cfg) salva(); voltaPag(); });
+addEventListener('popstate', () => { if (!SUB.test(vista) || voltaQ()) return; if (E.cfg) salva(); voltaPag(); });
 /* tela aberta por muito tempo, ou de um dia pro outro */
 function acorda() {
   if (document.hidden) return;
@@ -38,6 +38,8 @@ function acorda() {
 }
 function pintaRelogio() { if (vista !== 'relogio' && vista !== 'hoje' || $('#folha').open || /INPUT|TEXTAREA/.test(document.activeElement?.tagName)) return; pinta(); }
 const muda = () => { calcula(); salva(); pinta(); marcaEnvio(); };
+/* mexe nos dias do plano, com volta */
+function mudaDias(txt, f) { const c = copia(E.cfg); f(c); guardaAntes(txt, c, E.feitos); E.cfg = c; const y = scrollY; muda(); scrollTo(0, y); }
 
 let veioNoLink = null;
 const ACOES = {
@@ -70,7 +72,10 @@ const ACOES = {
   chfecha: () => { fechaChegada(); scrollTo(0, 0); },
   chdesfaz: () => { anota(E, pl, C.d, null, hoje); fechaChegada(); muda(); },
   todas: () => { todas = true; const y = scrollY; pinta(); scrollTo(0, y); },
-  nao: b => { const d = b.dataset.d || dia; anota(E, pl, d, {nao: true}, hoje); muda(); const x = pl.dias[d]; avisa(x?.foi ? `${titulo(x)} passou pra ${quando(x.foi)}.` : ehForte(x) ? 'Não cabe mais nesta semana. O plano segue.' : 'Tudo bem. Corrida leve que fura não volta.', 'Desfazer', () => { anota(E, pl, d, null, hoje); muda(); }); },
+  /* um dia que ainda não chegou e já não dá: vira folga, e o plano arruma a semana em volta */
+  nao: b => { const d = b.dataset.d || dia; if (d > hoje) { const velho = pl; mudaDias(`folga ${DIAS[dsem(d)]}, ${curto(d)}`, c => { const x = velho.dias[d]?.extra; if (c.extra) delete c.extra[d]; c.trocas = (c.trocas || []).filter(t => !t.includes(d)); if (!x) c.fora = [...(c.fora || []), {de: d, ate: d, motivo: 'folga'}]; }); const g = SETE.map(i => mais(segunda(d), i)).find(q => q >= hoje && q !== d && !velho.dias[q] && pl.dias[q]); return avisa(`${maiuscula(quando(d))} virou folga${g ? `, e entra uma corrida ${/^(hoje|amanhã)$/.test(quando(g)) ? quando(g) : noDia(dsem(g))}` : ''}.`, 'Desfazer', desfaz); } anota(E, pl, d, {nao: true}, hoje); muda(); const x = pl.dias[d]; avisa(x?.foi ? `${titulo(x)} passou pra ${quando(x.foi)}.` : ehForte(x) ? 'Não cabe mais nesta semana. O plano segue.' : 'Tudo bem. Corrida leve que fura não volta.', 'Desfazer', () => { anota(E, pl, d, null, hoje); muda(); }); },
+  voltadia: () => { mudaDias(`corrida de volta ${noDia(dsem(dia))}`, c => { c.fora = c.fora.filter(f => !(f.de === dia && f.ate === dia && !f.corre)); }); avisa('O dia voltou pro plano.', 'Desfazer', desfaz); },
+  nunca: () => { const i = dsem(dia); mudaDias(`sem corrida ${noDia(i)}`, c => { c.nao = [...c.nao, i].sort(); if (c.quer === i) delete c.quer; c.fora = (c.fora || []).filter(f => !(f.de === dia && f.ate === dia && !f.corre)); }); avisa(`${maiuscula(oDia(i))} saiu do plano. ${correTxt(pl)}`, 'Desfazer', desfaz); },
   visto: b => { E.feitos[b.dataset.d].visto = true; salva(); pinta(); },
   limpa: () => { anota(E, pl, dia, null, hoje); muda(); },
   km: b => { const y = scrollY; acertaKm(dia, +b.dataset.n); scrollTo(0, y); },
@@ -83,7 +88,7 @@ const ACOES = {
   semtempo: b => { E.feitos[b.dataset.d].sem = true; salva(); pinta(); },
   sem: b => mostraSemana((semSel >= 0 ? semSel : Math.max(0, dentro(hoje))) + +b.dataset.n),
   config: () => vai('config'),
-  volta: voltaPag,
+  volta: () => voltaQ() || voltaPag(),
   comofoi: folhaComoFoi,
   apaga: folhaApaga,
   /* o endereço divide a memória com outros apps do mesmo dono: só sai o que é deste */
@@ -104,7 +109,7 @@ const ACOES = {
   semretrato: () => { R.retrato = null; guardaR(); pinta(); },
   qmuda: b => folhaQ(b.dataset.x),
   qpronto: prontoQ,
-  qauto: () => { D.auto = true; D.longoDito = false; D.dias = diasDe(D.vol); D.longo = fimDe(D.dias); pintaD(); },
+  qsegue: segueQ,
   qmonta: () => montaPlano()
 };
 document.addEventListener('click', e => {
@@ -121,12 +126,11 @@ document.addEventListener('submit', e => { e.preventDefault(); if (e.target.id =
 document.addEventListener('keydown', e => { if (e.key === 'Enter' && /^[fc]-t$/.test(e.target.id) && !e.shiftKey) { e.preventDefault(); e.target.id === 'f-t' ? manda() : leComeco(); } if (e.key === 'Enter' && /^q-/.test(e.target.id)) $('#q-pe .cheio:not(:disabled)')?.click(); });
 document.addEventListener('input', e => {
   const i = e.target.id, v = e.target.value;
-  if (i === 'q-vol') { Q.vol = +v; Q.maior = Q.edita ? Math.min(Q.maior, Q.vol) : null; Q.zera = true; $('#q-vt').innerHTML = gruda(volTxt(Q.vol)); $('#q-dias').textContent = diasTxt(cfgQ().dias); mexeLinhaQ(true); }
-  if (i === 'd-vol') { D.vol = +v; D.maior = maiorDe(D.vol, D.dias.length); $('#d-vt').innerHTML = gruda(volTxt(D.vol)); $('#d-mx').hidden = !D.vol; $('#d-maior').value = Math.max(2, D.maior); $('#d-mt').innerHTML = maiorTxt(Math.max(2, D.maior)); }
+  if (i === 'q-vol') { Q.vol = +v; Q.maior = Q.edita ? Math.min(Q.maior, Q.vol) : null; Q.zera = true; $('#q-vt').innerHTML = gruda(volTxt(Q.vol)); mexeLinhaQ(true); }
+  if (i === 'd-vol') { D.vol = +v; D.maior = maiorDe(D.vol); $('#d-vt').innerHTML = gruda(volTxt(D.vol)); $('#d-mx').hidden = !D.vol; $('#d-maior').value = Math.max(2, D.maior); $('#d-mt').innerHTML = maiorTxt(Math.max(2, D.maior)); }
   if (i === 'd-maior') { D.maior = +v; $('#d-mt').innerHTML = maiorTxt(D.maior); }
   if (i === 'f-t') cresceT();
-  if (i === 'q-nome') { D.nomeS = v.trim(); if (D.prova) D.prova = {...D.prova, nome: D.nomeS || nomeSolto(D.km, D.prova.data)}; }
-  if (i === 'q-data') { D.prova = v > mais(hoje, 6) && ehData(v) ? {data: v, km: D.km, nome: D.nomeS || nomeSolto(D.km, v)} : null; peD(); }
+  if (i === 'q-data' && ehData(v)) { const o = quemP(), p = provasDe(o.km).find(p => p.data === v), longe = entre(hoje, v); if (longe > 6 && longe < 780) poeProva(p ? daLista(p, o.km) : {data: v, km: o.km, nome: nomeSolto(o.km, v)}); else $('.outra small').textContent = longe < 7 ? 'Só a partir da semana que vem' : 'Longe demais pra um plano só'; }
   if (/^q-[hms]$/.test(i)) {
     const k = D.mk || D.tempo?.km || 10, seg = lerTempo(), x = seg ? vdot(k, seg) : 0, bom = x >= 15 && x <= 86, inteiro = k > 15 ? $('#q-m').value.length > 1 : $('#q-m').value.length > 1 && $('#q-s').value.length > 1;
     D.tempoOk = bom; peD(); $('#q-erro').textContent = !bom && seg && inteiro ? 'Confere esse tempo. Ele não bate com a distância.' : '';

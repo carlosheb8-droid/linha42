@@ -127,7 +127,7 @@ function forte(S, r, segundo) {
   /* o tipo que a pessoa prefere entra no lugar do rodízio, menos na reta da prova, onde ele divide com o ritmo dela */
   if (gosta && gosta !== 'misto' && (fase !== 'especifico' || k % 2 === 0)) id = {tiro: ['curtos', 'tiros', 'quilometros'], firme: ['blocos', 'continuo', 'minutos'], subida: ['subida'], variado: ['fartlek', 'escada', 'tres']}[gosta][k % ({subida: 1}[gosta] || 3)];
   /* quem já tem volume troca um ritmo contínuo por quilômetros alternados */
-  if (id === 'ritmo' && vol >= 55 && k > 2 && S.cfg?.dias.length >= 5) id = 'alternado';
+  if (id === 'ritmo' && vol >= 55 && k > 2 && S.nd >= 5) id = 'alternado';
   if (segundo) id = PAR[id];
   return sessao(id, {vol: segundo ? vol * .72 : vol, r, a});
 }
@@ -146,6 +146,30 @@ function andaCorre(sem, longo) {
 }
 
 const FORTES = ['limiar', 'tiro', 'subida', 'variado', 'ritmo', 'teste'];
+/* ---------- que dias da semana ----------
+   quem escolhe é o plano. quantos dias vem dos km de cada semana, pra corrida nenhuma ficar curta nem comprida demais.
+   a pessoa só diz o dia que não dá (cfg.nao) e, se quiser, onde fica o longão (cfg.quer).
+   sem cfg.auto, foi ela que ditou os dias (cfg.dias), e eles não mudam */
+const SETE = [0, 1, 2, 3, 4, 5, 6], longeD = (a, b) => { const x = Math.abs(a - b); return Math.min(x, 7 - x); }, podeEm = cfg => SETE.filter(d => !(cfg.nao || []).includes(d));
+/* quanto custa correr tantos dias depois do longão: no dia seguinte é o pior, dois dias depois é o melhor */
+const CUSTO_D = [0, 3, 0, 1.2, .2, 1.4, 1];
+function custoDias(l, lg) {
+  const t = d => l.includes(d % 7), bons = l.filter(d => longeD(d, lg) > 1); let c = l.reduce((a, d) => a + CUSTO_D[(d - lg + 7) % 7], 0);
+  for (const i of SETE) if (t(i) && t(i + 1)) c += (l.length < 4 ? 2 : .5) + (t(i + 2) ? 3 : 0);
+  /* o treino forte precisa de um dia longe do longão. dois fortes, longe um do outro também */
+  return c + (bons.length || l.length < 2 ? 0 : 10) + (l.length > 4 && !bons.some(a => bons.some(b => longeD(a, b) > 1)) ? 4 : 0);
+}
+const DIAS_N = new Map();
+/* os dias de correr 1 a 6 vezes. cada lista é a anterior com um dia a mais, pra semana não virar do avesso quando o plano cresce */
+function diasPra(pode, quer) {
+  const k = pode.join('') + '/' + quer; if (DIAS_N.has(k)) return DIAS_N.get(k);
+  const lg = pode.includes(quer) ? quer : [6, 5].find(d => pode.includes(d)) ?? pode[pode.length - 1], r = {longo: lg, 0: [], 1: pode.length ? [lg] : []}, melhor = ops => ops.reduce((m, l) => { const c = custoDias(l, lg); return !m || c < m[0] - 1e-9 ? [c, l] : m; }, null)?.[1], mais1 = l => pode.filter(d => !l.includes(d)).map(d => [...l, d].sort((a, b) => a - b));
+  r[2] = melhor(mais1(r[1])) || r[1]; r[3] = melhor(mais1(r[1]).flatMap(mais1)) || r[2];
+  for (let n = 4; n < 7; n++) r[n] = melhor(mais1(r[n - 1])) || r[n - 1];
+  DIAS_N.set(k, r); return r;
+}
+/* quantos dias pedem estes km: fora o longão, cada corrida fica perto de 6 a 9 km, e um pouco mais pra quem corre muito */
+const quantosDias = (km, longo) => lim(1 + Math.ceil((km - longo) / (8.5 + Math.max(0, km - 40) * .05) - .05), 3, 6);
 /* ---------- o plano ---------- */
 const NOMES = {anda: 'Começo', base: 'Base', construcao: 'Construção', especifico: 'Específico', polimento: 'Descanso pra prova', prova: 'Semana da prova', volta: 'Recuperação', alivio: 'Semana leve', fora: 'Fora'};
 function plano(cfg, feitos = {}, hoje = cfg.inicio) {
@@ -157,11 +181,14 @@ function plano(cfg, feitos = {}, hoje = cfg.inicio) {
   return pressa.maiorLongo > calma.maiorLongo + 1 ? veredito(pressa, cfg, true) : veredito(calma, cfg, false);
 }
 function simula(cfg, feitos, hoje, passo) {
-  const provas = [...cfg.provas].sort((a, b) => a.data < b.data ? -1 : 1), alvo = alvoDe(cfg), nd = lim(cfg.dias.length, 3, 6), ult = provas[provas.length - 1];
-  const w0 = segunda(cfg.inicio), wh = segunda(hoje), N = entre(w0, segunda(ult.data)) / 7 + 1, zero = cfg.vol < 6, aj = 1 + .1 * (cfg.ajuste || 0);
-  const vol0 = Math.max(cfg.vol, zero ? 0 : 6), c0 = CL[classe(alvo.km)], maior0 = zero ? 0 : Math.max(cfg.maior || 0, vol0 / nd);
+  const provas = [...cfg.provas].sort((a, b) => a.data < b.data ? -1 : 1), alvo = alvoDe(cfg), ult = provas[provas.length - 1];
+  const w0 = segunda(cfg.inicio), wh = segunda(hoje), N = entre(w0, segunda(ult.data)) / 7 + 1, zero = cfg.vol < 6, aj = 1 + .1 * (cfg.ajuste || 0), vol0 = Math.max(cfg.vol, zero ? 0 : 6);
+  /* nd: até quantos dias por semana este plano vai. nJa: quantos ele já usa, e isso só cresce quando os km pedem */
+  const auto = !!cfg.auto, PODE = auto ? podeEm(cfg) : cfg.dias, G = auto ? diasPra(PODE, cfg.quer) : null, nd = auto ? Math.min(PODE.length, vol0 < 10 ? 4 : vol0 < 45 ? 5 : 6) : lim(cfg.dias.length, 3, 6);
+  let nJa = auto ? Math.min(nd, zero ? 3 : quantosDias(vol0, cfg.maior || vol0 * .4)) : nd;
+  const maior0 = zero ? 0 : Math.max(cfg.maior || 0, vol0 / nJa);
   /* o pico combina com de onde a pessoa vem: quem corre pouco hoje não chega a 80 km por semana, por mais dias que tenha */
-  const picoV = cl => lim(Math.max(Math.min(CL[cl].pico[nd], Math.max({m: 56, h: 40, d: 32, c: 27}[cl], vol0 * 2.2)) * aj, vol0 * 1.15 * aj), 10, CL[cl].teto[nd]);
+  const picoV = cl => lim(Math.max(Math.min(CL[cl].pico[nd], Math.max({m: 56, h: 40, d: 32, c: 27}[cl], vol0 * (auto ? 1.45 : 2.2))) * aj, vol0 * 1.15 * aj), 10, CL[cl].teto[nd]);
   const r = ritmos(cfg, picoV(classe(alvo.km))), lv = r ? (r.leve[0] + r.leve[1]) / 2 : 420;
   /* longão de treino não passa de 3h30, por mais devagar que a pessoa corra. na meia, 2h30 */
   const tetoT = cl => Math.max({m: 23, h: 14}[cl] || CL[cl].min, Math.floor((cl === 'm' ? 12600 : 9000) / lv));
@@ -218,9 +245,13 @@ function simula(cfg, feitos, hoje, passo) {
       }
     }
     /* dias livres desta semana: fora viagem, prova e véspera de prova */
-    const livres = [];
-    for (let i = 0; i < 7; i++) { const d = mais(seg, i); if (cfg.dias.includes(i) && d >= cfg.inicio && !fora(d) && !naSem.some(p => p.data === d) && !provas.some(p => p.data === mais(d, 1))) livres.push(d); }
-    const cheia = !['prova', 'fora', 'anda'].includes(fase), parte = livres.length / cfg.dias.length;
+    const abertos = l => l.map(i => mais(seg, i)).filter(d => d >= cfg.inicio && !fora(d) && !naSem.some(p => p.data === d) && !provas.some(p => p.data === mais(d, 1)));
+    const cheia = !['prova', 'fora', 'anda'].includes(fase);
+    if (auto && /^(base|construcao|especifico)$/.test(fase)) nJa = Math.max(nJa, Math.min(nd, quantosDias(V, L)));
+    /* perdeu dias desta semana: o plano procura os melhores entre os que sobraram. começou no meio dela: usa o que resta dos dias de sempre */
+    const g = !auto ? null : nf ? diasPra(abertos(PODE).map(dsem), cfg.quer) : G, ab = auto && !nf ? abertos(G[nJa]) : auto ? abertos(PODE) : null;
+    let livres = auto ? (nf || ab.length ? ab : abertos(PODE).slice(-1)) : abertos(cfg.dias);
+    const parte = !auto ? livres.length / cfg.dias.length : nf ? Math.min(1, livres.length / (nJa + 1)) : livres.length / nJa;
     /* depois de um tempo parado, volta por baixo e sobe 20% por semana até o nível de antes */
     const nivR = Math.min(nivV, Math.max(...reais.slice(-12)));
     if (fase === 'fora') retV = nivR * (parado >= 28 ? .5 : parado >= 14 ? .6 : .78);
@@ -237,10 +268,15 @@ function simula(cfg, feitos, hoje, passo) {
     /* depois de prova, a semana não salta: no máximo 30% acima da maior das últimas quatro de verdade, e um passo acima da maior das últimas doze */
     if (cheia) V = Math.min(V, voltando ? V : Math.max(...reais.slice(-4)) * 1.3 + 2, Math.max(...reais.slice(-12)) * passo + 2.5);
     /* o longão nunca é quase a semana inteira */
-    if (cheia) L = Math.min(L, V * {3: .7, 4: .62, 5: .55, 6: .5}[nd]);
+    if (cheia) L = Math.min(L, V * ({1: 1, 2: .75}[livres.length] || {3: .7, 4: .62, 5: .55, 6: .5}[nJa]));
+    /* quantos dias esta semana aguenta sem virar corrida de 3 km. na leve e na da prova entram menos dias, não corridas picadas */
+    if (auto && cheia) { const n = Math.min(nJa, livres.length, 1 + Math.max(nf || !w ? (V - L >= 3 ? 1 : 0) : 2, Math.floor((V - L) / 4.5))), l = n < livres.length || nf ? g[n].filter(i => livres.includes(mais(seg, i))) : null; if (l?.length) livres = l.map(i => mais(seg, i)); }
+    else if (auto && fase === 'anda') livres = abertos(G[3]);
+    /* semana de um ou dois treinos: o longão fica só leve */
+    if (auto && fim && !fim.ensaio && livres.length < 3) fim = null;
     const fEf = fase === 'alivio' || fase === 'volta' || fase === 'fora' || fase === 'prova' ? faseAnt : fase + cl;
     if (fEf !== faseAnt) { kf = 0; faseAnt = fEf; }
-    const S = {seg, fase, fq, cl, s, vol: V, longo: L, k: kf, prova, mp, nd, livres, naSem, r, cfg, alvo, sA, andou, teste: teste && fase === 'alivio' && !zero && (!prox || s > 2), nivL, passo, ant, ca, dA, duro, fim};
+    const S = {seg, fase, fq, cl, s, vol: V, longo: L, k: kf, prova, mp, nd: auto ? Math.max(3, livres.length) : nd, lg: auto ? g.longo : cfg.longo, auto, vol0, livres, naSem, r, cfg, alvo, sA, andou, teste: teste && fase === 'alivio' && !zero && (!prox || s > 2), nivL, passo, ant, ca, dA, duro, fim};
     const ses = compoe(S);
     if (ses.some(x => x.tipo === 'teste')) teste = false;
     for (const x of ses) if (FORTES.includes(x.tipo) || x.tipo === 'longo' && x.km >= 8 || x.tipo === 'prova') duro = x.data;
@@ -262,18 +298,21 @@ function simula(cfg, feitos, hoje, passo) {
     vols.push(fase === 'prova' ? nivV : fase === 'alivio' ? Math.max(kmR, Math.min(nivV, Math.max(...reais.slice(-4)))) : fase === 'polimento' || fase === 'volta' ? Math.min(nivV, Math.max(kmR, nivV * .97)) : kmR);
     if (fase === 'fora') { vols.pop(); vols.push(nivV); build = 0; } else if (voltando) { vols.pop(); vols.push(Math.max(kmR, nivV * .96)); }
     if (fase === 'anda' && andou === ANDA.length) { vols = [12, 12, 12, 12]; reais = [12, 12, 12, 12]; longos = [[dom, 5]]; }
-    semanas.push({seg, dom, fase, cl, s, prova, km, longo: Math.max(0, ...ses.filter(x => x.tipo === 'longo').map(x => x.km)), ses, passada, modo: mp, voltando});
+    semanas.push({seg, dom, fase, cl, s, prova, km, longo: Math.max(0, ...ses.filter(x => x.tipo === 'longo').map(x => x.km)), ses, passada, modo: mp, voltando, n: nJa});
   }
   const antesDoAlvo = semanas.filter(x => x.seg < segunda(alvo.data));
-  return {semanas, dias, alvo, provas, r, maiorLongo: Math.max(0, ...antesDoAlvo.map(x => x.longo)), pico: Math.max(0, ...antesDoAlvo.map(x => x.km)), N, passo, vol0, tetoT: tetoT(classe(alvo.km))};
+  /* agora corre nestes dias, e daqui a pouco entra mais um */
+  const ja = semanas.find(x => x.dom >= hoje) || semanas[semanas.length - 1], corre = {dias: auto ? G[ja.n] : cfg.dias, longo: auto ? G.longo : cfg.longo, entra: []};
+  if (auto) for (const x of semanas) { const antes = corre.entra.length ? corre.entra[corre.entra.length - 1].n : ja.n; if (x.seg > ja.seg && x.n > antes) corre.entra.push({em: x.seg, n: x.n, dias: G[x.n].filter(d => !G[antes].includes(d))}); }
+  return {semanas, dias, alvo, provas, r, corre, maiorLongo: Math.max(0, ...antesDoAlvo.map(x => x.longo)), pico: Math.max(0, ...antesDoAlvo.map(x => x.km)), N, passo, vol0, tetoT: tetoT(classe(alvo.km))};
 }
 /* monta os dias da semana: um longo, um ou dois fortes longe dele, o resto leve */
 function compoe(S) {
   const {fase, fq, cl, vol, cfg, r, livres, prova, naSem, nd} = S, colado = d => S.duro && entre(S.duro, d) < 2, sai = [], poe = (data, x) => sai.push({data, ...x});
   for (const p of naSem) poe(p.data, {tipo: 'prova', nome: p.nome, km: p.km, prova: p.id, passos: [P('Prova', {km: p.km}, S.mp === 'treino' ? 'leve' : RITMO[classe(p.km)][0], 'forte')], porque: modoDa(p, S.alvo) === 'treino' ? 'Esta é treino: corre leve e guarda a perna pra prova principal.' : PORQUE.prova});
   if (fase === 'anda') {
-    const l = livres.length > 4 ? livres.filter(d => dsem(d) !== (cfg.longo + 1) % 7 && dsem(d) !== (cfg.longo + 6) % 7).slice(0, 4) : livres;
-    for (const d of l) poe(d, andaCorre(S.andou, dsem(d) === cfg.longo));
+    const l = livres.length > 4 ? livres.filter(d => dsem(d) !== (S.lg + 1) % 7 && dsem(d) !== (S.lg + 6) % 7).slice(0, 4) : livres;
+    for (const d of l) poe(d, andaCorre(S.andou, dsem(d) === S.lg));
     return sai.sort((a, b) => a.data < b.data ? -1 : 1);
   }
   if (!livres.length || vol < 2) return sai;
@@ -288,7 +327,7 @@ function compoe(S) {
     return sai.sort((a, b) => a.data < b.data ? -1 : 1);
   }
   /* o longo: no dia que a pessoa escolheu, ou no melhor que sobrou */
-  let ld = livres.find(d => dsem(d) === cfg.longo) || livres.filter(d => dsem(d) >= 5)[0] || livres[livres.length - 1];
+  let ld = livres.find(d => dsem(d) === S.lg) || livres.filter(d => dsem(d) >= 5)[0] || livres[livres.length - 1];
   /* longão não cola em prova nem em outro treino forte da semana anterior */
   const longe = d => !colado(d) && !(S.ant && entre(S.ant.data, d) < (S.ca === 'c' ? 2 : 3));
   let semLongo = false;
@@ -308,7 +347,7 @@ function compoe(S) {
     if (q1) { const f = forte({...S, fase: fq}, r); const noL = S.fim && !S.fim.ensaio && !(r && S.fim.z === 'p42' && r.p42 >= r.leve[0]) ? S.fim.km * sZ(S.fim.z, r) : 0; if ((f.km <= resto - (outros.length - 1) * 2.5 || outros.length === 1) && !(noL && noL + duroS(f.passos, r) > .27 * Math.min(vol, L + f.km + (outros.length - 1) * 6) * lvS)) { poe(q1, f); resto -= f.km; } else q1 = null; }
     /* segundo treino forte só pra quem corre cinco dias ou mais, com volume, e só se 4/5 do tempo da semana continuar leve.
        na semana em que o longão já tem ritmo de prova, também não: três dias pesados é demais */
-    if (q1 && nF !== 1 && (!S.fim || nF === 2) && (nF === 2 ? outros.length >= 3 && vol >= 24 && fq !== 'polimento' : outros.length >= 4 && vol >= 42 && (fq === 'construcao' || fq === 'especifico'))) {
+    if (q1 && nF !== 1 && (!S.fim || nF === 2) && (nF === 2 ? outros.length >= 3 && vol >= 24 && fq !== 'polimento' : outros.length >= 4 && vol >= 42 && (!S.auto || S.vol0 >= 30) && (fq === 'construcao' || fq === 'especifico'))) {
       q2 = outros.filter(d => d !== q1 && !colado(d) && Math.abs(entre(d, q1)) >= 2 && dist(d) >= 2).sort((a, b) => Math.abs(entre(b, q1)) - Math.abs(entre(a, q1)))[0] || null;
       if (q2) { const f = forte({...S, fase: fq}, r, true); if (f.km <= resto - (outros.length - 2) * 2.5 && (nF === 2 || duroS([...sai.find(x => x.data === q1).passos, ...f.passos], r) <= .2 * vol * lvS)) { poe(q2, f); resto -= f.km; } else q2 = null; }
     }
@@ -322,12 +361,14 @@ function compoe(S) {
   }
   if (L) poe(ld, longao(L, fim, porque)); else if (livres.includes(ld) && ld !== q1) lv.push(ld);
   if (lv.length) {
-    const peso = d => { const a = entre(ld, d); return a === -1 ? .75 : a === 1 || a === -6 ? .85 : 1.1; }, soma = lv.reduce((a, d) => a + peso(d), 0), max = Math.min(L ? Math.max(5, Math.min(16, L * .75)) : 10, 5700 / lvS);
+    /* quando é o plano que escolhe os dias, ele prefere uma corrida a menos a duas picadas, e nenhuma leve chega perto do longão */
+    if (S.auto) while (lv.length > 1 && resto / lv.length < 5.6 && sai.length + lv.length > 3) lv.splice(lv.indexOf([...lv].sort((a, b) => dist(a) - dist(b) || (a > b ? -1 : 1))[0]), 1);
+    const peso = d => { const a = entre(ld, d); return a === -1 ? S.auto ? .85 : .75 : a === 1 || a === -6 ? .85 : 1.1; }, soma = lv.reduce((a, d) => a + peso(d), 0), max = Math.min(L ? Math.max(5, S.auto ? L < 13 ? L * .8 : lim(L * .75, 10, 14) : Math.min(16, L * .75)) : 10, 5700 / lvS), min = S.auto && vol >= 15 ? 4 : 3;
     const comRetas = !['volta', 'alivio', 'polimento'].includes(fase) && vol >= 14 ? lv.slice().sort((a, b) => dist(b) - dist(a))[0] : null;
-    for (const d of lv) poe(d, leve(arred(lim(resto * peso(d) / soma, 3, max)), d === comRetas && !S.teste, r));
+    for (const d of lv) poe(d, leve(arred(lim(resto * peso(d) / soma, min, max)), d === comRetas && !S.teste, r));
   }
   /* acerta a conta: o arredondamento não pode fazer a semana passar do combinado */
-  const tot = () => sai.reduce((a, x) => a + x.km, 0), solto = () => sai.filter(x => x.tipo === 'leve' && x.km > 3).sort((a, b) => b.km - a.km)[0];
+  const tot = () => sai.reduce((a, x) => a + x.km, 0), solto = () => sai.filter(x => x.tipo === 'leve' && x.km > (S.auto && vol >= 15 ? 4 : 3)).sort((a, b) => b.km - a.km)[0];
   for (let g = 0; g < 30 && tot() > vol + 1 && solto(); g++) { const x = solto(), i = sai.indexOf(x); sai[i] = {data: x.data, ...leve(x.km > 6 ? x.km - 1 : x.km - .5, !!x.sub, r)}; }
   return sai.sort((a, b) => a.data < b.data ? -1 : 1);
 }
@@ -354,7 +395,7 @@ function agora(cfg, feitos, hoje, passado = {}) {
   /* hoje também congela, depois de marcado: a conta nova não troca o treino que a pessoa acabou de fazer */
   for (const d in passado) if (d < hoje || d === hoje && feitos[d]) { if (passado[d]) D[d] = passado[d]; else delete D[d]; }
   const fora = d => (cfg.fora || []).some(f => d >= f.de && d <= f.ate && !f.corre), resta = [];
-  for (let i = 0; i < 7; i++) { const d = mais(sem, i); if (d >= hoje && !fez(d) && !furou(d) && cfg.dias.includes(dsem(d)) && !fora(d) && !pl.provas.some(p => p.data === d || p.data === mais(d, 1))) resta.push(d); }
+  for (let i = 0; i < 7; i++) { const d = mais(sem, i); if (d >= hoje && !fez(d) && !furou(d) && (cfg.auto ? podeEm(cfg) : cfg.dias).includes(dsem(d)) && !fora(d) && !pl.provas.some(p => p.data === d || p.data === mais(d, 1))) resta.push(d); }
   /* treino que já tinha mudado de dia, e esse dia passou ou foi marcado, não muda de novo */
   const perdidos = []; for (let i = 0; i < 7; i++) { const d = mais(sem, i), x = D[d]; if (d > hoje || !furou(d) || !ehForte(x) || x.tipo === 'prova' || x.foi && (x.foi < hoje || feitos[x.foi])) continue; const {foi, perdeu, ...y} = x; perdidos.push(y); }
   /* o longão vem primeiro, depois o treino forte. o leve que furou não volta */
@@ -374,7 +415,7 @@ function agora(cfg, feitos, hoje, passado = {}) {
 function roda(E, hoje) {
   for (const d in E.frente) if (d < hoje && !(d in E.passado)) E.passado[d] = E.frente[d];
   if (!E.feitos[hoje]) delete E.passado[hoje];
-  const pl = agora(E.cfg, E.feitos, hoje, E.passado);
+  const pl = agora(E.cfg, E.feitos, hoje, E.passado); if (E.cfg.auto) { E.cfg.dias = [...pl.corre.dias]; E.cfg.longo = pl.corre.longo; }
   /* pra onde foi o treino furado também fica anotado, senão ele muda de dia duas vezes */
   for (let i = 0; i < 7; i++) { const d = mais(segunda(hoje), i); if (d <= hoje && d in E.passado) E.passado[d] = pl.dias[d] || null; }
   E.frente = {}; for (let i = 0; i < 28; i++) { const d = mais(hoje, i); E.frente[d] = pl.dias[d] || null; }
@@ -411,8 +452,8 @@ function explica(a, b, ca, cb) {
   }
   for (const p of sairam) l.push(`${p.nome} sai do caminho.`);
   if (ca.vol !== cb.vol) l.push(`Você parte de ${num(cb.vol)} km por semana.`);
-  if (ca.dias.join() !== cb.dias.join()) l.push(`Você corre ${cb.dias.length} dias: ${lista(cb.dias.map(i => DIAC[i]))}.`);
-  if (ca.longo !== cb.longo) l.push(`O longão passa pra ${DIAS[cb.longo]}.`);
+  if (a.corre.dias.join() !== b.corre.dias.join()) l.push(`Você corre ${lista(b.corre.dias.map(i => DIAS[i]))}.`); else if (cb.auto && JSON.stringify(a.corre.entra) !== JSON.stringify(b.corre.entra)) { const e = entraTxt(b); if (e) l.push(e); }
+  if (a.corre.longo !== b.corre.longo) l.push(`O longão passa pra ${DIAS[b.corre.longo]}.`);
   const ga = ca.gosto || {}, gb = cb.gosto || {}, TP = {tiro: 'tiros', firme: 'ritmo firme', subida: 'subida', variado: 'variado', misto: 'um pouco de cada'};
   if (ga.fortes !== gb.fortes) l.push(gb.fortes === 0 ? 'Sem treino forte. Fica só leve e longão.' : gb.fortes === 1 ? 'Um treino forte por semana.' : gb.fortes === 2 ? 'Dois treinos fortes por semana, quando cabe.' : 'O plano escolhe quantos treinos fortes cabem.');
   if ((ga.tipo || 'misto') !== (gb.tipo || 'misto')) l.push(`O treino forte passa a ser mais de ${TP[gb.tipo || 'misto']}. Perto da prova, o ritmo dela continua entrando.`);
@@ -420,7 +461,8 @@ function explica(a, b, ca, cb) {
   for (const f of (cb.fora || []).filter(f => !(ca.fora || []).some(g => g.de === f.de && g.ate === f.ate && g.corre === f.corre))) {
     if (f.corre) { l.push(`${faixa(f.de, f.ate)}, fica tudo leve.`); continue; }
     const naProva = cb.provas.find(p => p.data >= f.de && p.data <= f.ate);
-    l.push(f.de === f.ate ? `${porExtenso(f.de)} vira folga.` : `${faixa(f.de, f.ate)}, ${naProva ? `só a prova, dia ${dt(naProva.data).getDate()}` : 'nada de corrida'}.`);
+    const w0 = segunda(f.de), entrou = f.de === f.ate ? SETE.map(i => mais(w0, i)).find(d => !a.dias[d] && b.dias[d]) : null;
+    l.push(f.de === f.ate ? `${porExtenso(f.de)} vira folga${entrou ? `, e entra uma corrida ${dsem(entrou) > 4 ? 'no' : 'na'} ${DIAS[dsem(entrou)]}` : ''}.` : `${faixa(f.de, f.ate)}, ${naProva ? `só a prova, dia ${dt(naProva.data).getDate()}` : 'nada de corrida'}.`);
     const v = b.semanas.find(w => w.seg > f.ate), antes = v && a.semanas.find(w => w.seg === v.seg);
     if (v && entre(f.de, f.ate) >= 5 && antes && v.km < antes.km * .92) l.push(`Você volta com ${Math.round(v.km)} km na semana, em vez de ${Math.round(antes.km)}, e sobe aos poucos.`);
   }
@@ -431,6 +473,8 @@ function explica(a, b, ca, cb) {
   if (la && lb && a.alvo.id === alvo.id && la.longo && lb.longo) l.push(Math.abs(la.longo - lb.longo) >= 1 ? `O maior longão vai de ${num(la.longo)} pra ${num(lb.longo)} km, em ${porExtenso(lb.ses.find(x => x.tipo === 'longo').data)}.` : novas.length ? `O maior longão continua em ${num(lb.longo)} km, em ${porExtenso(lb.ses.find(x => x.tipo === 'longo').data)}.` : '');
   return [...new Set(l.filter(Boolean))];
 }
+/* "O sábado entra em março, e a quarta em julho." */
+const entraTxt = pl => { const l = pl.corre.entra.map(e => `${lista(e.dias.map(d => `${d > 4 ? 'o' : 'a'} ${DIAS[d]}`))} ${e.dias.length > 1 ? 'entram' : 'entra'} em ${MES[dt(mais(e.em, 3)).getMonth()]}`); if (!l.length) return ''; const t = l.length > 1 ? `${l[0]}, e ${l.slice(1).join(', e ').replace(/ entra em/g, ' em').replace(/ entram em/g, ' em')}` : l[0]; return t[0].toUpperCase() + t.slice(1) + '.'; };
 /* a frase honesta sobre o prazo */
 function prazo(pl) {
   const a = pl.alvo, L = num(pl.maiorLongo), n = nomeKm(a.km);
@@ -440,4 +484,4 @@ function prazo(pl) {
   if (pl.nivel === 'apertado') return `Dá, mas é apertado. ${pl.apertou ? 'Os longões precisam crescer mais rápido do que o recomendado, e isso aumenta o risco de lesão.' : `O maior longão fica em ${L} km.`}`;
   return `Eu não faria esta ${n === 'maratona' || n === 'meia' ? n : 'prova'} neste prazo. O maior longão para em ${L} km${a.km > 30 ? ', pouco pra 42' : a.km > 15 ? ', pouco pra 21' : ''}.`;
 }
-if (typeof module !== 'undefined') { module.exports = {P, X, AQ, SO, TR, PORQUE, T_LIM, T_TIRO, cabe, LIVRO, doLivro, duroS, DOSE, sZ, RODA, leve, longao, p2, iso, dt, mais, entre, dsem, segunda, ritmos, vdot, tempoDe, plano, classe, alvoDe, modoDa, CL, NOMES, somaKm, kmT, RITMO, arred, agora, explica, prazo, porExtenso, curto, lista, roda, anota, num, pace, relogioDe, nomeKm, DIAS, DIAC, MES, MESC, FORTES, ehForte, vel, paceEm, lim, baixo, faixa, r5}; require('./ajuste.js'); }
+if (typeof module !== 'undefined') { module.exports = {P, X, AQ, SO, TR, PORQUE, T_LIM, T_TIRO, cabe, LIVRO, doLivro, duroS, DOSE, sZ, RODA, leve, longao, p2, iso, dt, mais, entre, dsem, segunda, ritmos, vdot, tempoDe, plano, classe, alvoDe, modoDa, CL, NOMES, somaKm, kmT, RITMO, arred, agora, explica, prazo, porExtenso, curto, lista, roda, anota, num, pace, relogioDe, nomeKm, DIAS, DIAC, MES, MESC, FORTES, ehForte, vel, paceEm, lim, baixo, faixa, r5, diasPra, custoDias, quantosDias, podeEm, entraTxt, longeD, SETE}; require('./ajuste.js'); }

@@ -2,7 +2,7 @@
    O que muda um dia já vale, com volta. O que mexe no plano inteiro mostra o antes e o depois, e espera o sim */
 let M = null, PP = null, indoIA = null;
 const topoFolha = t => `<div class="f-topo"><h2 id="f-h" tabindex="-1">${t}</h2><button class="fecha" data-a="fecha" aria-label="Fechar">${XIS}</button></div>`;
-function abreFolha(h, curta) { const f = $('#folha'); f.classList.toggle('curta', !!curta); f.innerHTML = h; if (!f.open) f.showModal(); f.scrollTop = 0; }
+function abreFolha(h, curta) { const f = $('#folha'); f.classList.toggle('curta', !!curta); f.innerHTML = h; if (!f.open) f.showModal(); f.scrollTop = 0; f.tabIndex = -1; f.focus({preventScroll: true}); }
 function fecha() { calaVoz(); indoIA?.abort(); indoIA = null; const f = $('#folha'); if (f.open) f.close(); M = null; T = null; document.activeElement?.blur?.(); }
 
 /* ---------- voz ---------- */
@@ -32,7 +32,7 @@ function sugestoes() {
   const d = vista === 'hoje' && dia >= hoje ? dia : hoje, x = pl.dias[d], l = [], q = d === hoje ? '' : ` ${/^(hoje|amanhã)$/.test(quando(d)) ? quando(d) : 'na ' + quando(d)}`.replace(/na (sábado|domingo)/, 'no $1'), aberto = x && !x.foi && !x.perdeu && !E.feitos[d] && x.tipo !== 'prova', fez = naViagem().length;
   if (vista !== 'caminho' && aberto) l.push(`Só tenho 30 min${q}`, d === hoje ? 'Tô morto hoje' : `Pega leve${q}`, `Monta um treino diferente${q || ' pra hoje'}`, x.pecas || ehForte(x) && x.tipo !== 'longo' ? `Troca por um leve${q}` : `Quero tiro de 400${q}`, d === hoje ? 'Hoje não dá' : `Passa pra ${DIAS[(dsem(d) + 1) % 7]}`);
   l.push(...(fez > 1 ? ['Como foi a minha semana?'] : []), 'O que mais importa nesta semana?', 'Tô no caminho pra prova?');
-  return [...new Set([...l, ...exemplos(E.cfg, pl)])].slice(0, 8);
+  return [...new Set([...l, ...exemplos(E.cfg, pl)])].slice(0, 6);
 }
 /* a primeira frase dele olha o dia. sai daqui mesmo, sem esperar ninguém */
 function abertura() {
@@ -47,7 +47,7 @@ const falaP = t => t.split(/\n+/).filter(Boolean).map(x => `<p>${esc(x)}</p>`).j
 const falaH = m => m.q === 'eu' ? `<p class="meu">${esc(m.t)}</p>` : `<div class="dele">${m.pensa && !m.t ? PENSA : ''}${m.t ? falaP(m.t) : ''}${m.v ? `<div class="cartoes">${m.v}</div>` : ''}${m.abre ? `<button class="vazio largo" data-a="abretela" data-x="${m.abre}">${TELAS_IA[m.abre]}</button>` : ''}${m.nota ? `<p class="miudo">${esc(m.nota)}</p>` : ''}${m.falhou ? '<button class="texto" data-a="denovo">Tentar de novo</button>' : ''}${m.sugere?.length ? fichasEx(m.sugere) : ''}</div>`;
 function folhaMudar(txt = '', roda) {
   M = null; lePapo(); const u = E.ultima;
-  abreFolha(`<div class="f-topo papo-t"><div><h2 id="f-h" tabindex="-1">Treinador</h2><p>IA com o seu plano aberto</p></div><button class="fecha" data-a="fecha" aria-label="Fechar">${XIS}</button></div><div class="f-corpo papo" id="papo" role="log" aria-live="polite">${PP.map(m => falaH({...m, v: '', sugere: null})).join('')}</div><form class="f-pe papo-pe" id="f-form"><textarea id="f-t" rows="1" maxlength="600" enterkeyhint="send" placeholder="Fala ou escreve do seu jeito" aria-label="Mensagem pro treinador">${esc(txt)}</textarea>${botaoVoz()}<button class="manda-b" aria-label="Mandar">${ENVIA}</button></form>`);
+  abreFolha(`<div class="f-topo papo-t"><div><h2 id="f-h" tabindex="-1">Treinador</h2><p>IA com o seu plano aberto</p></div><button class="fecha" data-a="fecha" aria-label="Fechar">${XIS}</button></div><div class="f-corpo papo" id="papo" role="log" aria-live="polite">${PP.map(m => falaH({...m, v: '', sugere: null})).join('')}</div><form class="f-pe papo-pe" id="f-form"><textarea id="f-t" rows="1" maxlength="600" enterkeyhint="send" placeholder="Fala ou escreve" aria-label="Mensagem pro treinador">${esc(txt)}</textarea>${botaoVoz()}<button class="manda-b" aria-label="Mandar">${ENVIA}</button></form>`);
   aquece();
   if (!roda) poe({q: 'ele', t: abertura(), solta: 1, sugere: sugestoes(), ...(u && {mudou: 1, v: `<p class="miudo">Última mudança: ${esc(u.fala ? `“${u.txt}”` : u.txt)}. <button class="link" data-a="desfaz">Desfazer</button></p>`})});
   desce(true); cresceT(); if (roda) manda(txt, true); else $('#f-t').focus({preventScroll: true});
@@ -214,7 +214,7 @@ function semAMudanca(velho, pos, agora1) {
   for (const k of new Set([...Object.keys(agora1), ...Object.keys(pos)])) if (!igual(agora1[k], pos[k])) { if (k === 'ajustes') r[k] = semAMudanca(velho[k] || {}, pos[k] || {}, agora1[k] || {}); else if (agora1[k] === undefined) delete r[k]; else r[k] = agora1[k]; }
   return r;
 }
-function desfaz(m) { const u = E.ultima; if (!u) return; const de = trilhoDe(pl), papo = $('#folha').open && $('#papo'), alvo = m?.q ? m : papo && [...PP].reverse().find(x => x.mudou); if (u.tudo) { Object.assign(E, u.tudo); novinho = false; } else { E.cfg = semAMudanca(u.cfg, u.pos?.cfg, E.cfg); E.feitos = semAMudanca(u.feitos, u.pos?.feitos, E.feitos); if (u.linha) E.linha = u.linha; } E.ultima = null; if (!E.feitos[hoje]) delete E.passado[hoje]; calcula(); salva(); if (papo) { pinta(); marcaEnvio(); for (const x of PP) if (x.mudou) { x.mudou = 0; if (x !== alvo) { x.v = '<p class="miudo">Voltou como estava.</p>'; x.sugere = null; refaz(x); } } if (alvo) { alvo.v = m?.q ? '' : '<p class="miudo">Voltou como estava.</p>'; refaz(alvo); } return; } fecha(); fechaChegada(); if (vista === 'caminho') veioDe = de; pinta(); marcaEnvio(); avisa('Voltou como estava.'); }
+function desfaz(m) { const u = E.ultima; if (!u) return; if (u.pos?.cfg?.auto) Object.assign(u.pos.cfg, {dias: E.cfg.dias, longo: E.cfg.longo}); const de = trilhoDe(pl), papo = $('#folha').open && $('#papo'), alvo = m?.q ? m : papo && [...PP].reverse().find(x => x.mudou); if (u.tudo) { Object.assign(E, u.tudo); novinho = false; } else { E.cfg = semAMudanca(u.cfg, u.pos?.cfg, E.cfg); E.feitos = semAMudanca(u.feitos, u.pos?.feitos, E.feitos); if (u.linha) E.linha = u.linha; } E.ultima = null; if (!E.feitos[hoje]) delete E.passado[hoje]; calcula(); salva(); if (papo) { pinta(); marcaEnvio(); for (const x of PP) if (x.mudou) { x.mudou = 0; if (x !== alvo) { x.v = '<p class="miudo">Voltou como estava.</p>'; x.sugere = null; refaz(x); } } if (alvo) { alvo.v = m?.q ? '' : '<p class="miudo">Voltou como estava.</p>'; refaz(alvo); } return; } fecha(); fechaChegada(); if (vista === 'caminho') veioDe = de; pinta(); marcaEnvio(); avisa('Voltou como estava.'); }
 /* a pausa acabou antes da hora */
 function voltei() { const r = aplica([{t: 'voltei'}], {hoje, cfg: E.cfg, feitos: E.feitos, pl}, {}); if (!r.mexeu) return; troca(r, 'a pausa acabou antes', null, false); vista = 'hoje'; dia = hoje; pinta(); scrollTo(0, 0); marcaEnvio(); avisa('Boa. O plano retoma daqui, por baixo.', 'Desfazer', desfaz); }
 
