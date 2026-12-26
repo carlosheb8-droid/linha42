@@ -104,7 +104,7 @@ const paraOnde = (c, hoje) => { const m = [...c.matchAll(new RegExp(`\\b(?:pra|n
 
 /* uma frase vira uma ordem, ou null */
 function ordem(c, cx) {
-  const {hoje, cfg, pl} = cx, tem = r => r.test(c), nao = tem(/\b(nao|nem|sem|nunca)\b/), so = tem(/\bso\b/), q = datas(c, hoje), fut = q.l.filter(d => d >= hoje), ds = diasDaSemana(c), alvo = alvoDe(cfg);
+  const {hoje, cfg, pl} = cx, tem = r => r.test(c), ds = diasDaSemana(c), nao = tem(/\b(nao|nem|sem|nunca)\b/) || ds.length > 0 && tem(/\b(impossivel|inviavel)\b/), so = tem(/\bso\b/), q = datas(c, hoje), fut = q.l.filter(d => d >= hoje), alvo = alvoDe(cfg);
   const km = kmDe(c), seg = leTempo(c, km), cid = cidDe(c), min = minDe(c), falaProva = tem(/\b(prova|meia(?! h)|maratona|sao silvestre|night run|inscri\w*)\b/) || !!cid, D = fut.length && entre(hoje, fut[fut.length - 1]) < 14 && !q.faixa ? fut[fut.length - 1] : cx.dia || hoje, PEGA = /\bpeg(?:a|ar) leve\b|\balivi\w*/, umDia = !q.faixa && (fut.length < 2 || PEGA.test(c) && fut.length === 2 && entre(hoje, fut[1]) < 7) && (!fut.length || entre(hoje, fut[0]) < 7) && q.mes == null && !q.prox, toda = tem(/\b(toda|todos|sempre|nunca|fix[oa]|a partir de agora|daqui pra frente|nao (?:\w+ ){0,3}mais)\b/);
   let m;
   if (tem(/^ (?:oi|ola|opa|e ai|fala|bom dia|boa tarde|boa noite|tudo bem|beleza|valeu|obrigad[oa]|show|top|legal|perfeito|massa)[ ,.]*(?:tudo bem|beleza|cara|mano|obrigad[oa])?[ ,.]*$/)) return {t: 'fala', txt: 'Opa. Me conta o que mudou, que eu ajeito.'};
