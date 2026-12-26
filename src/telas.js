@@ -5,7 +5,7 @@ const faz = d => E.feitos[d] && !E.feitos[d].nao, furou = d => !!E.feitos[d]?.na
 /* "até Buenos Aires", "até a SP City", "até os 21K de..." */
 const ate = p => /^Maratona de Buenos Aires$/.test(p.nome) ? 'Buenos Aires' : /^(\d)/.test(p.nome) ? `os ${p.nome}` : `a ${p.nome}`;
 const quando = d => d === hoje ? 'hoje' : d === mais(hoje, 1) ? 'amanhã' : d === mais(hoje, -1) ? 'ontem' : DIAS[dsem(d)];
-const maiuscula = t => t[0].toUpperCase() + t.slice(1);
+const maiuscula = t => t ? t[0].toUpperCase() + t.slice(1) : '';
 const ENGR = '<button class="engr" data-a="config" aria-label="Configurações"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10.2 4.9L10.3 2.2L13.7 2.2L13.8 4.9L15.7 5.7L17.7 3.9L20.1 6.3L18.3 8.3L19.1 10.2L21.8 10.3L21.8 13.7L19.1 13.8L18.3 15.7L20.1 17.7L17.7 20.1L15.7 18.3L13.8 19.1L13.7 21.8L10.3 21.8L10.2 19.1L8.3 18.3L6.3 20.1L3.9 17.7L5.7 15.7L4.9 13.8L2.2 13.7L2.2 10.3L4.9 10.2L5.7 8.3L3.9 6.3L6.3 3.9L8.3 5.7Z"/><circle cx="12" cy="12" r="2.9"/></svg></button>';
 
 /* ---------- abertura ---------- */

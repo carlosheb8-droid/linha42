@@ -6,7 +6,7 @@ const minT = x => Math.round(tempoT(x.passos, pl.r) / 300) * 5 || 5, relog = m =
 function folhaTreino(d = dia) { T = {d}; abreFolha('<div class="f-corpo" id="t-c"></div><div class="f-pe"><button class="cheio largo" data-a="fecha">Pronto</button></div>'); pintaTreino(); }
 function pintaTreino() {
   const x = pl.dias[T.d], a = E.cfg.ajustes?.[T.d] || {}, m = pecas(x), r = resumo(x), bl = 'n' in m, min = minT(x), av = avisoDoAjuste(x, pl), y = $('#folha .f-corpo').scrollTop;
-  let h = `<div class="quadro peca"><button class="fecha" data-a="fecha" aria-label="Fechar">${XIS}</button><small>${T.d === hoje ? 'Hoje' : maiuscula(quando(T.d))}</small><h3 id="f-h">${esc(titulo(x))}</h3><p>${esc(maiuscula(r.sub))}</p><p>${esc(maiuscula(r.t))}</p>${x.passos.length > 1 ? perfil(x) : ''}</div>${av ? `<p class="ruim">${esc(av)}</p>` : ''}`;
+  let h = `<div class="quadro peca"><button class="fecha" data-a="fecha" aria-label="Fechar">${XIS}</button><small>${T.d === hoje ? 'Hoje' : maiuscula(quando(T.d))}</small><h3 id="f-h">${esc(titulo(x))}</h3><p>${esc(maiuscula(r.sub))}</p>${r.t ? `<p>${esc(maiuscula(r.t))}</p>` : ''}${x.passos.length > 1 ? perfil(x) : ''}</div>${av ? `<p class="ruim">${esc(av)}</p>` : ''}`;
   if (m.jeito !== 'teste' && m.jeito !== 'anda') {
     h += grupo('Como você tá', 'forca', [[-1, 'Cansado'], [0, 'Normal'], [1, 'Voando']], a.forca || 0) + `<div class="passos-t">${passo('Tempo', comHora(min), 'min', min - 5, min + 5, {min: min <= 10})}`;
     if (bl) h += passo(m.jeito === 'subida' ? 'Subidas' : 'Repetições', m.n, 'n', m.n - 1, m.n + 1, {min: m.n <= 1}) + (m.desc ? passo('Descanso', relog(m.desc), 'desc', m.desc - .5, m.desc + .5, {min: m.desc <= .5}) : '');
